@@ -14,9 +14,11 @@ It does one thing well: **open a `.kmz`/`.kml` and look at it.** No spatial anal
 - 🖼️ **Ground overlays** — georeferenced images draped on the map (with rotation support).
 - 💬 **Description balloons** — click a placemark for its popup; HTML is sanitized (DOMPurify) since KML is untrusted input.
 - 📦 **KMZ archives** — unzipped in-browser (fflate); icons and overlay images resolve from the archive.
+- 🔎 **Filter & keyboard nav** — type to filter the Places tree (matches keep their folder path); full keyboard navigation (arrows to move, →/← to expand/collapse, Space to toggle, Enter to fly-to).
+- 💾 **Remembers your setup** — base map and label/cluster toggles persist across sessions; a loading spinner and toasts give clear feedback.
 - 🔗 **Load anywhere** — drag-and-drop, file picker, `?src=<url>` query parameter, or (desktop) native "Open with" file association.
 - 🖥️ **Web + desktop** — the same build runs on GitHub Pages and as a standalone [Tauri](https://tauri.app) desktop app.
-- ⚡ **Lightweight** — ~245 KB gzipped, no UI framework.
+- ⚡ **Lightweight** — ~246 KB gzipped, no UI framework. Large-archive decompression runs off the main thread (fflate).
 
 ## Tech stack
 
@@ -60,7 +62,11 @@ Icons live in `src-tauri/icons/` (regenerate from a source PNG with `npm run tau
 
 ## Roadmap
 
-- **Phase 4 — polish:** Web Worker parsing for huge archives, tree search, keyboard navigation, saved preferences, richer BalloonStyle.
+Core viewing, desktop packaging, and polish (filtering, keyboard nav, saved preferences, loading UX) are in place. Possible next steps:
+
+- Richer `BalloonStyle` templating and ExtendedData schemas.
+- `NetworkLink` fetching (with a CORS/security opt-in).
+- A CesiumJS 3D backend behind the existing `RendererAdapter` for terrain and `<Model>` support.
 
 ## Known limitations vs Google Earth
 

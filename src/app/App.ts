@@ -1,7 +1,7 @@
 import type { LoadResult } from '../loaders/FileLoader.ts';
 import { loadFile, loadUrl } from '../loaders/FileLoader.ts';
 import type { AssetResolver } from '../loaders/AssetResolver.ts';
-import type { KmlDocument, Warning } from '../model/types.ts';
+import type { KmlDocument } from '../model/types.ts';
 import { MapLibreAdapter } from '../render/maplibre/MapLibreAdapter.ts';
 import type { RendererAdapter } from '../render/RendererAdapter.ts';
 import { BaseLayerSwitcher } from '../ui/BaseLayerSwitcher.ts';
@@ -9,6 +9,7 @@ import { clear, el } from '../ui/dom.ts';
 import { DropZone } from '../ui/DropZone.ts';
 import { LayerTree } from '../ui/LayerTree.ts';
 import { buildPopupHtml } from '../ui/Popup.ts';
+import { toast } from '../ui/Toast.ts';
 import { ViewOptions } from '../ui/ViewOptions.ts';
 import {
   initialOpenPath,
@@ -17,15 +18,18 @@ import {
   onOpenFilePath,
   openNativeFile,
 } from '../platform/index.ts';
-import { DEFAULT_BASE_LAYER_ID } from './config.ts';
+import { loadPrefs, savePrefs, type Prefs } from './prefs.ts';
 
 export interface AppElements {
   map: HTMLElement;
   dropzone: HTMLElement;
   viewOptions: HTMLElement;
+  treeSearch: HTMLElement;
   layerTree: HTMLElement;
   warnings: HTMLElement;
   baseSwitcher: HTMLElement;
+  overlay: HTMLElement;
+  toasts: HTMLElement;
 }
 
 /** Thrown when the user cancels a native file dialog — handled silently. */
@@ -37,17 +41,24 @@ export class App {
   private tree!: LayerTree;
   private currentDoc: KmlDocument | null = null;
   private currentResolver: AssetResolver | null = null;
+  private readonly prefs: Prefs = loadPrefs();
 
   constructor(private readonly els: AppElements) {}
 
   async start(): Promise<void> {
-    await this.adapter.init(this.els.map, { initialBaseLayerId: DEFAULT_BASE_LAYER_ID });
+    await this.adapter.init(this.els.map, { initialBaseLayerId: this.prefs.baseLayerId });
+    // Apply persisted rendering prefs to the freshly-initialised adapter.
+    this.adapter.setLabelsVisible(this.prefs.labels);
+    this.adapter.setClustering(this.prefs.cluster);
 
     new BaseLayerSwitcher(
       this.els.baseSwitcher,
       this.adapter.listBaseLayers(),
-      DEFAULT_BASE_LAYER_ID,
-      (id) => this.adapter.setBaseLayer(id),
+      this.prefs.baseLayerId,
+      (id) => {
+        this.adapter.setBaseLayer(id);
+        this.updatePrefs({ baseLayerId: id });
+      },
     );
 
     new DropZone(this.els.dropzone, {
@@ -60,11 +71,19 @@ export class App {
     new ViewOptions(
       this.els.viewOptions,
       {
-        onLabelsToggle: (v) => this.adapter.setLabelsVisible(v),
-        onClusterToggle: (v) => this.adapter.setClustering(v),
+        onLabelsToggle: (v) => {
+          this.adapter.setLabelsVisible(v);
+          this.updatePrefs({ labels: v });
+        },
+        onClusterToggle: (v) => {
+          this.adapter.setClustering(v);
+          this.updatePrefs({ cluster: v });
+        },
       },
-      { labels: true, cluster: false },
+      { labels: this.prefs.labels, cluster: this.prefs.cluster },
     );
+
+    this.buildTreeSearch();
 
     this.tree = new LayerTree(this.els.layerTree, {
       onToggle: (nodeId, visible) => this.adapter.setNodeVisible(nodeId, visible),
@@ -102,8 +121,29 @@ export class App {
     });
   }
 
+  private buildTreeSearch(): void {
+    const input = el('input', {
+      type: 'search',
+      class: 'tree-search-input',
+      placeholder: 'Filter places…',
+      'aria-label': 'Filter places',
+      oninput: () => this.tree?.filter(input.value),
+    }) as HTMLInputElement;
+    this.els.treeSearch.append(input);
+  }
+
+  private updatePrefs(patch: Partial<Prefs>): void {
+    Object.assign(this.prefs, patch);
+    savePrefs(this.prefs);
+  }
+
+  private setOverlay(visible: boolean): void {
+    this.els.overlay.toggleAttribute('hidden', !visible);
+  }
+
   private async load(loader: () => Promise<LoadResult>): Promise<void> {
     this.setStatus('Loading…');
+    this.setOverlay(true);
     try {
       const result = await loader();
       // Free the previous document's assets before swapping in the new one.
@@ -114,13 +154,18 @@ export class App {
       await this.adapter.loadDocument(result.document);
       this.tree.render(result.document);
       if (result.document.bounds) this.adapter.fitBounds(result.document.bounds);
-      this.renderWarnings(result.document.warnings, result.fileName);
+      this.renderWarnings(result.document, result.fileName);
+      toast(this.els.toasts, `Loaded ${result.fileName}`, 'success');
     } catch (err) {
       if (err instanceof CancelledError) {
         clear(this.els.warnings); // user cancelled — no error to show
         return;
       }
-      this.setStatus(`Failed to load: ${(err as Error).message}`, true);
+      const message = (err as Error).message;
+      this.setStatus(`Failed to load: ${message}`, true);
+      toast(this.els.toasts, `Could not load file: ${message}`, 'error');
+    } finally {
+      this.setOverlay(false);
     }
   }
 
@@ -131,10 +176,16 @@ export class App {
     );
   }
 
-  private renderWarnings(warnings: Warning[], fileName: string): void {
+  private renderWarnings(doc: KmlDocument, fileName: string): void {
     clear(this.els.warnings);
-    const summary = el('div', { class: 'status' }, `Loaded ${fileName}`);
+    let features = 0;
+    for (const node of doc.nodeIndex.values()) {
+      if (node.kind === 'placemark' || node.kind === 'groundOverlay') features += 1;
+    }
+    const summary = el('div', { class: 'status' }, `Loaded ${fileName} — ${features} feature${features === 1 ? '' : 's'}`);
     this.els.warnings.append(summary);
+
+    const warnings = doc.warnings;
     if (warnings.length === 0) return;
 
     const total = warnings.reduce((n, w) => n + w.count, 0);
