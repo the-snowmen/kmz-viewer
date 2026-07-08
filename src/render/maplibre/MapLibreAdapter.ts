@@ -17,9 +17,19 @@ import type {
 import { baseLayerDefs, baseStyle, DEFAULT_BASE_LAYER_ID } from './baseLayers.ts';
 import { documentToGeoJSON, type DocumentGeoJSON } from './toGeoJSON.ts';
 import { overlayCorners } from './groundOverlay.ts';
+import { IconManager } from './icons.ts';
 
 const SRC = { points: 'kv-points', lines: 'kv-lines', polygons: 'kv-polygons' } as const;
 const INTERACTIVE_LAYERS = ['kv-points', 'kv-lines', 'kv-polygons-fill'];
+const HOVER_SOURCES: Record<string, string> = {
+  'kv-points': SRC.points,
+  'kv-lines': SRC.lines,
+  'kv-polygons-fill': SRC.polygons,
+};
+const CLUSTER_MAX_ZOOM = 14;
+const CLUSTER_RADIUS = 50;
+// Font stack available on the openmaptiles glyph server (see baseLayers.ts).
+const FONT_STACK = ['Open Sans Regular', 'Noto Sans Regular'];
 
 export class MapLibreAdapter implements RendererAdapter {
   private map!: MlMap;
@@ -40,6 +50,11 @@ export class MapLibreAdapter implements RendererAdapter {
   private clickCb: ((e: FeatureClickEvent) => void) | null = null;
   private popup: MlPopup | null = null;
 
+  private icons!: IconManager;
+  private labelsVisible = true;
+  private clustered = false;
+  private hovered: { source: string; id: string } | null = null;
+
   async init(container: HTMLElement, opts: { initialBaseLayerId: string }): Promise<void> {
     this.currentBaseId = opts.initialBaseLayerId;
     this.map = new MlMap({
@@ -51,11 +66,22 @@ export class MapLibreAdapter implements RendererAdapter {
     });
     this.map.addControl(new NavigationControl({ visualizePitch: false }), 'top-right');
     this.map.addControl(new AttributionControl({ compact: false }), 'bottom-right');
+    this.icons = new IconManager(this.map);
+    // Expose the map for debugging / automated smoke tests.
+    Reflect.set(globalThis, '__kvMap', this.map);
+
+    // Surface style/source errors (e.g. invalid layer specs) rather than
+    // letting MapLibre swallow them into a silent no-op.
+    this.map.on('error', (e) => console.error('[maplibre]', e.error?.message ?? e));
 
     this.map.on('click', (e) => this.handleClick(e));
     for (const layer of INTERACTIVE_LAYERS) {
       this.map.on('mouseenter', layer, () => (this.map.getCanvas().style.cursor = 'pointer'));
-      this.map.on('mouseleave', layer, () => (this.map.getCanvas().style.cursor = ''));
+      this.map.on('mouseleave', layer, () => {
+        this.map.getCanvas().style.cursor = '';
+        this.clearHover();
+      });
+      this.map.on('mousemove', layer, (e) => this.handleHover(layer, e));
     }
 
     await this.ready();
@@ -91,6 +117,8 @@ export class MapLibreAdapter implements RendererAdapter {
     this.doc = doc;
     this.geojson = documentToGeoJSON(doc);
     this.precomputeLookups(doc);
+    // Register icon images and assign each point its iconId before layers exist.
+    await this.icons.apply(this.geojson.points.features);
     this.addDocumentLayers();
   }
 
@@ -141,11 +169,42 @@ export class MapLibreAdapter implements RendererAdapter {
   setBaseLayer(id: string): void {
     if (id === this.currentBaseId) return;
     this.currentBaseId = id;
-    // setStyle wipes all sources/layers; re-add the document once it reloads.
+    // setStyle wipes all sources/layers/images; rebuild once the style reloads.
     this.map.setStyle(baseStyle(id));
     this.map.once('styledata', () => {
-      if (this.doc) this.addDocumentLayers();
+      void this.rebuild();
     });
+  }
+
+  /** Re-register images and re-add all document layers (after a style swap). */
+  private async rebuild(): Promise<void> {
+    if (!this.geojson) return;
+    this.icons = new IconManager(this.map);
+    await this.icons.apply(this.geojson.points.features);
+    this.addDocumentLayers();
+  }
+
+  /** Toggle placemark name labels. */
+  setLabelsVisible(visible: boolean): void {
+    this.labelsVisible = visible;
+    if (this.map.getLayer('kv-points')) {
+      this.map.setLayoutProperty(
+        'kv-points',
+        'text-field',
+        visible ? ['coalesce', ['get', 'title'], ''] : '',
+      );
+    }
+  }
+
+  /** Toggle clustering of point features. Rebuilds the point source/layers. */
+  setClustering(enabled: boolean): void {
+    if (enabled === this.clustered) return;
+    this.clustered = enabled;
+    if (!this.geojson) return;
+    this.removePointLayers();
+    if (this.map.getSource(SRC.points)) this.map.removeSource(SRC.points);
+    this.addPointSourceAndLayers();
+    this.applyFilters();
   }
 
   onFeatureClick(cb: (e: FeatureClickEvent) => void): void {
@@ -179,13 +238,22 @@ export class MapLibreAdapter implements RendererAdapter {
 
   private applyFilters(): void {
     const hiddenIds = [...this.hidden];
-    const filter: ExpressionSpecification | null =
+    const hiddenExpr: ExpressionSpecification | null =
       hiddenIds.length === 0
         ? null
         : ['!', ['in', ['get', 'featureId'], ['literal', hiddenIds]]];
 
-    for (const layer of ['kv-polygons-fill', 'kv-polygons-outline', 'kv-lines', 'kv-points']) {
-      if (this.map.getLayer(layer)) this.map.setFilter(layer, filter);
+    for (const layer of ['kv-polygons-fill', 'kv-polygons-outline', 'kv-lines']) {
+      if (this.map.getLayer(layer)) this.map.setFilter(layer, hiddenExpr);
+    }
+    // The point layer keeps its cluster-exclusion base filter when clustering.
+    if (this.map.getLayer('kv-points')) {
+      const base: ExpressionSpecification | null = this.clustered
+        ? ['!', ['has', 'point_count']]
+        : null;
+      const combined: ExpressionSpecification | null =
+        base && hiddenExpr ? ['all', base, hiddenExpr] : (hiddenExpr ?? base);
+      this.map.setFilter('kv-points', combined);
     }
     // Ground overlays are raster layers — toggle their visibility directly.
     for (const layerId of this.overlayLayerIds) {
@@ -205,6 +273,24 @@ export class MapLibreAdapter implements RendererAdapter {
     this.clickCb({ featureId, lngLat: [e.lngLat.lng, e.lngLat.lat] });
   }
 
+  private handleHover(layer: string, e: maplibregl.MapLayerMouseEvent): void {
+    const source = HOVER_SOURCES[layer];
+    const id = e.features?.[0]?.properties?.featureId as string | undefined;
+    // Clustered points have no featureId — nothing to highlight.
+    if (!source || !id) return;
+    if (this.hovered && (this.hovered.source !== source || this.hovered.id !== id)) {
+      this.clearHover();
+    }
+    this.hovered = { source, id };
+    this.map.setFeatureState({ source, id }, { hover: true });
+  }
+
+  private clearHover(): void {
+    if (!this.hovered) return;
+    this.map.setFeatureState(this.hovered, { hover: false });
+    this.hovered = null;
+  }
+
   private addDocumentLayers(): void {
     if (!this.geojson) return;
     const map = this.map;
@@ -219,11 +305,6 @@ export class MapLibreAdapter implements RendererAdapter {
       data: this.geojson.lines,
       promoteId: 'featureId',
     });
-    map.addSource(SRC.points, {
-      type: 'geojson',
-      data: this.geojson.points,
-      promoteId: 'featureId',
-    });
 
     map.addLayer({
       id: 'kv-polygons-fill',
@@ -231,7 +312,8 @@ export class MapLibreAdapter implements RendererAdapter {
       source: SRC.polygons,
       paint: {
         'fill-color': ['get', 'fillColor'],
-        'fill-opacity': ['get', 'fillOpacity'],
+        // Bump fill opacity slightly on hover.
+        'fill-opacity': hoverCase(['get', 'fillOpacity'], ['+', ['get', 'fillOpacity'], 0.2]),
       },
     });
     map.addLayer({
@@ -250,23 +332,94 @@ export class MapLibreAdapter implements RendererAdapter {
       layout: { 'line-cap': 'round', 'line-join': 'round' },
       paint: {
         'line-color': ['get', 'lineColor'],
-        'line-width': ['get', 'lineWidth'],
-      },
-    });
-    map.addLayer({
-      id: 'kv-points',
-      type: 'circle',
-      source: SRC.points,
-      paint: {
-        'circle-radius': 5,
-        'circle-color': ['get', 'pointColor'],
-        'circle-stroke-width': 1.5,
-        'circle-stroke-color': '#ffffff',
+        // Thicken lines on hover.
+        'line-width': hoverCase(['get', 'lineWidth'], ['*', ['get', 'lineWidth'], 2]),
       },
     });
 
+    this.addPointSourceAndLayers();
     this.addOverlays();
     this.applyFilters();
+  }
+
+  private addPointSourceAndLayers(): void {
+    if (!this.geojson) return;
+    const map = this.map;
+
+    map.addSource(SRC.points, {
+      type: 'geojson',
+      data: this.geojson.points,
+      promoteId: this.clustered ? undefined : 'featureId',
+      cluster: this.clustered,
+      clusterMaxZoom: CLUSTER_MAX_ZOOM,
+      clusterRadius: CLUSTER_RADIUS,
+    });
+
+    if (this.clustered) {
+      map.addLayer({
+        id: 'kv-clusters',
+        type: 'circle',
+        source: SRC.points,
+        filter: ['has', 'point_count'],
+        paint: {
+          'circle-color': '#4f9dff',
+          'circle-opacity': 0.85,
+          'circle-radius': ['step', ['get', 'point_count'], 14, 25, 20, 100, 28],
+          'circle-stroke-width': 2,
+          'circle-stroke-color': '#ffffff',
+        },
+      });
+      map.addLayer({
+        id: 'kv-cluster-count',
+        type: 'symbol',
+        source: SRC.points,
+        filter: ['has', 'point_count'],
+        layout: {
+          'text-field': ['get', 'point_count_abbreviated'],
+          'text-font': FONT_STACK,
+          'text-size': 12,
+        },
+        paint: { 'text-color': '#06131f' },
+      });
+    }
+
+    // Individual points as icon symbols (hidden when part of a cluster).
+    // Note: `icon-size` is a LAYOUT property and cannot read feature-state, so
+    // point hover is expressed through the paint `icon-opacity` below instead.
+    const layer: import('maplibre-gl').SymbolLayerSpecification = {
+      id: 'kv-points',
+      type: 'symbol',
+      source: SRC.points,
+      layout: {
+        'icon-image': ['coalesce', ['get', 'iconId'], 'kv-dot-fallback'],
+        'icon-size': ['get', 'iconScale'],
+        'icon-rotate': ['get', 'iconRotate'],
+        'icon-allow-overlap': true,
+        'icon-anchor': 'center',
+        'text-field': this.labelsVisible ? ['coalesce', ['get', 'title'], ''] : '',
+        'text-font': FONT_STACK,
+        'text-optional': true,
+        'text-size': 12,
+        'text-offset': [0, 1.1],
+        'text-anchor': 'top',
+        'text-allow-overlap': false,
+      },
+      paint: {
+        // Fade slightly on hover as the highlight cue for points.
+        'icon-opacity': hoverCase(1, 0.7),
+        'text-color': '#ffffff',
+        'text-halo-color': '#06131f',
+        'text-halo-width': 1.4,
+      },
+    };
+    if (this.clustered) layer.filter = ['!', ['has', 'point_count']];
+    map.addLayer(layer);
+  }
+
+  private removePointLayers(): void {
+    for (const id of ['kv-clusters', 'kv-cluster-count', 'kv-points']) {
+      if (this.map.getLayer(id)) this.map.removeLayer(id);
+    }
   }
 
   private addOverlays(): void {
@@ -297,13 +450,9 @@ export class MapLibreAdapter implements RendererAdapter {
   }
 
   private removeDocumentLayers(): void {
-    for (const layer of [
-      'kv-polygons-fill',
-      'kv-polygons-outline',
-      'kv-lines',
-      'kv-points',
-      ...this.overlayLayerIds,
-    ]) {
+    this.clearHover();
+    this.removePointLayers();
+    for (const layer of ['kv-polygons-fill', 'kv-polygons-outline', 'kv-lines', ...this.overlayLayerIds]) {
       if (this.map.getLayer(layer)) this.map.removeLayer(layer);
     }
     for (const src of [SRC.polygons, SRC.lines, SRC.points, ...this.overlayLayerIds]) {
@@ -376,4 +525,12 @@ function bboxToBounds(bbox: BBox): LngLatBoundsLike {
     [bbox[0], bbox[1]],
     [bbox[2], bbox[3]],
   ];
+}
+
+/** Expression: use `hoverValue` when the feature's hover state is set. */
+function hoverCase(
+  normal: ExpressionSpecification | number,
+  hoverValue: ExpressionSpecification | number,
+): ExpressionSpecification {
+  return ['case', ['boolean', ['feature-state', 'hover'], false], hoverValue, normal];
 }

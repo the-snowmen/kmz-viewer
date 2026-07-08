@@ -3,6 +3,8 @@ import { el } from './dom.ts';
 export interface DropZoneCallbacks {
   onFile: (file: File) => void;
   onUrl: (url: string) => void;
+  /** When set (desktop app), the Open button uses this native dialog instead. */
+  nativeOpen?: () => void;
 }
 
 /** File intake: drag-and-drop, a file picker, and a load-from-URL box. */
@@ -29,7 +31,11 @@ export class DropZone {
 
     const pickButton = el(
       'button',
-      { type: 'button', class: 'dz-button', onclick: () => input.click() },
+      {
+        type: 'button',
+        class: 'dz-button',
+        onclick: () => (this.cb.nativeOpen ? this.cb.nativeOpen() : input.click()),
+      },
       'Open .kml / .kmz',
     );
 

@@ -20,6 +20,12 @@ export interface FeatureProps {
   fillColor: string;
   fillOpacity: number;
   outlineColor: string;
+  // Icon inputs — `iconHref` is the resolved image URL ('' when none). The
+  // renderer registers images and fills in `iconId` (the map's image name).
+  iconHref: string;
+  iconScale: number;
+  iconRotate: number;
+  iconId: string;
   [key: string]: string | number;
 }
 
@@ -87,6 +93,10 @@ function featureProps(node: PlacemarkNode): FeatureProps {
     fillColor: rgbaToCss({ ...fillRgba, a: 1 }),
     fillOpacity: s.poly ? (s.poly.fill ? s.poly.color.a : 0) : DEFAULT_FILL.a,
     outlineColor: rgbaToCss(s.line?.color ?? s.poly?.color ?? DEFAULT_LINE),
+    iconHref: s.icon?.href ?? '',
+    iconScale: s.icon?.scale ?? 1,
+    iconRotate: s.icon?.heading ?? 0,
+    iconId: '', // filled in by the icon manager once images are registered
   };
 }
 

@@ -136,6 +136,27 @@ body.dragging::after {
   pointer-events: none;
 }
 
+/* --- View options -------------------------------------------------------- */
+.view-options {
+  display: flex;
+  gap: 14px;
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+  color: var(--fg-dim);
+}
+
+.view-option {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+}
+
+.view-option input {
+  accent-color: var(--accent);
+}
+
 /* --- Layer tree ---------------------------------------------------------- */
 #layer-tree {
   flex: 1;

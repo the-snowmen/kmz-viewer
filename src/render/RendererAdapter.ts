@@ -37,6 +37,11 @@ export interface RendererAdapter {
   listBaseLayers(): BaseLayerDef[];
   setBaseLayer(id: string): void;
 
+  /** Toggle placemark name labels. */
+  setLabelsVisible(visible: boolean): void;
+  /** Toggle clustering of point features. */
+  setClustering(enabled: boolean): void;
+
   onFeatureClick(cb: (e: FeatureClickEvent) => void): void;
 
   /** Show a popup at a coordinate with pre-sanitized HTML content. */

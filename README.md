@@ -8,12 +8,15 @@ It does one thing well: **open a `.kmz`/`.kml` and look at it.** No spatial anal
 
 - 📂 **Full Places tree** — mirrors the KML `Document`/`Folder`/`Placemark` hierarchy with per-node visibility toggles (tri-state folders) and click-to-fly-to.
 - 📍 **Points, paths, polygons** — rendered on a WebGL map with per-feature KML styling (colors, line widths, fills).
+- 🎨 **Custom icons & labels** — placemarks use their KML `IconStyle` images (with a colored-dot fallback), scale, and rotation; toggleable name labels.
+- ✨ **Hover highlight & clustering** — features highlight on hover; a toggle clusters dense point sets.
 - 🛰️ **Satellite basemap** — Esri World Imagery by default (no API key), plus OSM streets, dark, and blank base layers.
 - 🖼️ **Ground overlays** — georeferenced images draped on the map (with rotation support).
 - 💬 **Description balloons** — click a placemark for its popup; HTML is sanitized (DOMPurify) since KML is untrusted input.
 - 📦 **KMZ archives** — unzipped in-browser (fflate); icons and overlay images resolve from the archive.
-- 🔗 **Load anywhere** — drag-and-drop, file picker, or `?src=<url>` query parameter.
-- ⚡ **Lightweight** — ~240 KB gzipped, no UI framework.
+- 🔗 **Load anywhere** — drag-and-drop, file picker, `?src=<url>` query parameter, or (desktop) native "Open with" file association.
+- 🖥️ **Web + desktop** — the same build runs on GitHub Pages and as a standalone [Tauri](https://tauri.app) desktop app.
+- ⚡ **Lightweight** — ~245 KB gzipped, no UI framework.
 
 ## Tech stack
 
@@ -43,11 +46,21 @@ Pushing to `main` triggers `.github/workflows/deploy.yml`, which builds and publ
 
 The Vite `base` path defaults to `/kmz-viewer/` (project Pages); override with `VITE_BASE=/` for a custom domain or the desktop build.
 
+## Desktop app (Tauri)
+
+The desktop build is a thin [Tauri](https://tauri.app) shell that serves the same `dist/` — no viewer logic lives in Rust. It adds a native file-open dialog and registers `.kml`/`.kmz` file associations so the OS "Open with" launches the app; the opened path is read with the fs plugin and run through the exact same parse/render pipeline as the web build (`src/platform/` bridges native open into the app; `@tauri-apps/*` is lazy-imported so it never enters the web bundle).
+
+```bash
+# Prerequisites: Rust toolchain + your platform's WebView deps (see tauri.app/start/prerequisites)
+npm run tauri:dev     # run the desktop app against the Vite dev server
+npm run tauri:build   # produce a standalone installable (built with VITE_BASE=/)
+```
+
+Icons live in `src-tauri/icons/` (regenerate from a source PNG with `npm run tauri icon <path>`).
+
 ## Roadmap
 
-- **Phase 2 — fidelity:** custom placemark icons, labels, StyleMap highlight, richer BalloonStyle, clustering for very large point sets.
-- **Phase 3 — desktop:** a thin [Tauri](https://tauri.app) shell reusing this exact web build, with `.kml`/`.kmz` file associations (a `platform/` bridge already routes native file-open into the same pipeline).
-- **Phase 4 — polish:** Web Worker parsing for huge archives, tree search, keyboard navigation, saved preferences.
+- **Phase 4 — polish:** Web Worker parsing for huge archives, tree search, keyboard navigation, saved preferences, richer BalloonStyle.
 
 ## Known limitations vs Google Earth
 

@@ -41,3 +41,16 @@ export async function loadNativePath(path: string): Promise<LoadResult> {
   const fileName = path.split(/[\\/]/).pop() ?? 'file';
   return loadBytes(bytes, fileName);
 }
+
+/** Path the app was launched with via a `.kml`/`.kmz` file association, if any. */
+export async function initialOpenPath(): Promise<string | null> {
+  const { invoke } = await tauriModule('api/core');
+  const path = (await invoke('get_opened_file')) as string | null;
+  return path ?? null;
+}
+
+/** Subscribe to files opened after launch (double-click, "Open with"). */
+export async function onOpenFilePath(cb: (path: string) => void): Promise<void> {
+  const { listen } = await tauriModule('api/event');
+  await listen('open-file', (event: { payload: string }) => cb(event.payload));
+}

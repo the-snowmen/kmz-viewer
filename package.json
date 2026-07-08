@@ -26,16 +26,24 @@
     "test:watch": "vitest",
     "lint": "eslint . --ext .ts",
     "format": "prettier --write \"src/**/*.{ts,css}\" \"tests/**/*.ts\"",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "tauri": "tauri",
+    "tauri:dev": "cross-env VITE_BASE=/ tauri dev",
+    "tauri:build": "cross-env VITE_BASE=/ tauri build"
   },
   "dependencies": {
+    "@tauri-apps/api": "^2.1.1",
+    "@tauri-apps/plugin-dialog": "^2.2.0",
+    "@tauri-apps/plugin-fs": "^2.2.0",
     "dompurify": "^3.2.4",
     "fflate": "^0.8.2",
     "maplibre-gl": "^4.7.1"
   },
   "devDependencies": {
+    "@tauri-apps/cli": "^2.1.0",
     "@typescript-eslint/eslint-plugin": "^8.18.0",
     "@typescript-eslint/parser": "^8.18.0",
+    "cross-env": "^7.0.3",
     "eslint": "^8.57.1",
     "happy-dom": "^15.11.7",
     "jsdom": "^29.1.1",

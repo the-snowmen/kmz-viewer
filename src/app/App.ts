@@ -9,15 +9,27 @@ import { clear, el } from '../ui/dom.ts';
 import { DropZone } from '../ui/DropZone.ts';
 import { LayerTree } from '../ui/LayerTree.ts';
 import { buildPopupHtml } from '../ui/Popup.ts';
+import { ViewOptions } from '../ui/ViewOptions.ts';
+import {
+  initialOpenPath,
+  isTauri,
+  loadNativePath,
+  onOpenFilePath,
+  openNativeFile,
+} from '../platform/index.ts';
 import { DEFAULT_BASE_LAYER_ID } from './config.ts';
 
 export interface AppElements {
   map: HTMLElement;
   dropzone: HTMLElement;
+  viewOptions: HTMLElement;
   layerTree: HTMLElement;
   warnings: HTMLElement;
   baseSwitcher: HTMLElement;
 }
+
+/** Thrown when the user cancels a native file dialog — handled silently. */
+class CancelledError extends Error {}
 
 /** Top-level controller: wires loaders → parser → renderer → UI. */
 export class App {
@@ -41,7 +53,18 @@ export class App {
     new DropZone(this.els.dropzone, {
       onFile: (file) => this.load(() => loadFile(file)),
       onUrl: (url) => this.load(() => loadUrl(url)),
+      // In the desktop app, the Open button uses the native OS file dialog.
+      nativeOpen: isTauri() ? () => this.loadMaybe(() => openNativeFile()) : undefined,
     });
+
+    new ViewOptions(
+      this.els.viewOptions,
+      {
+        onLabelsToggle: (v) => this.adapter.setLabelsVisible(v),
+        onClusterToggle: (v) => this.adapter.setClustering(v),
+      },
+      { labels: true, cluster: false },
+    );
 
     this.tree = new LayerTree(this.els.layerTree, {
       onToggle: (nodeId, visible) => this.adapter.setNodeVisible(nodeId, visible),
@@ -58,6 +81,25 @@ export class App {
     // Auto-load from a ?src= query parameter (handy for sharing on Pages).
     const src = new URLSearchParams(location.search).get('src');
     if (src) void this.load(() => loadUrl(src));
+
+    // Desktop: open the file the app was launched with, and any opened later
+    // via the OS file association ("Open with", double-click).
+    if (isTauri()) void this.wireNativeFileOpen();
+  }
+
+  private async wireNativeFileOpen(): Promise<void> {
+    await onOpenFilePath((path) => void this.load(() => loadNativePath(path)));
+    const initial = await initialOpenPath();
+    if (initial) void this.load(() => loadNativePath(initial));
+  }
+
+  /** Like `load`, but the loader may resolve to null (user cancelled a dialog). */
+  private async loadMaybe(loader: () => Promise<LoadResult | null>): Promise<void> {
+    await this.load(async () => {
+      const result = await loader();
+      if (!result) throw new CancelledError();
+      return result;
+    });
   }
 
   private async load(loader: () => Promise<LoadResult>): Promise<void> {
@@ -74,6 +116,10 @@ export class App {
       if (result.document.bounds) this.adapter.fitBounds(result.document.bounds);
       this.renderWarnings(result.document.warnings, result.fileName);
     } catch (err) {
+      if (err instanceof CancelledError) {
+        clear(this.els.warnings); // user cancelled — no error to show
+        return;
+      }
       this.setStatus(`Failed to load: ${(err as Error).message}`, true);
     }
   }
