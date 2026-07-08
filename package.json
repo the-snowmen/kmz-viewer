@@ -1,0 +1,48 @@
+{
+  "name": "kmz-viewer",
+  "version": "0.1.0",
+  "description": "Lightweight, high-performance KMZ/KML viewer — a browser-based replacement for Google Earth Pro",
+  "type": "module",
+  "license": "MIT",
+  "author": "Mike Debao Haung",
+  "homepage": "https://github.com/the-snowmen/kmz-viewer",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/the-snowmen/kmz-viewer.git"
+  },
+  "keywords": [
+    "kmz",
+    "kml",
+    "viewer",
+    "maplibre",
+    "google-earth",
+    "geospatial"
+  ],
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "lint": "eslint . --ext .ts",
+    "format": "prettier --write \"src/**/*.{ts,css}\" \"tests/**/*.ts\"",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "dompurify": "^3.2.4",
+    "fflate": "^0.8.2",
+    "maplibre-gl": "^4.7.1"
+  },
+  "devDependencies": {
+    "@typescript-eslint/eslint-plugin": "^8.18.0",
+    "@typescript-eslint/parser": "^8.18.0",
+    "eslint": "^8.57.1",
+    "happy-dom": "^15.11.7",
+    "jsdom": "^29.1.1",
+    "playwright-core": "^1.61.1",
+    "prettier": "^3.4.2",
+    "typescript": "^5.7.2",
+    "vite": "^5.4.11",
+    "vitest": "^2.1.8"
+  }
+}

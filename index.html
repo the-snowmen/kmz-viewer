@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>KMZ Viewer</title>
+    <meta
+      name="description"
+      content="Lightweight KMZ/KML viewer — a browser-based replacement for Google Earth Pro."
+    />
+  </head>
+  <body>
+    <div id="app">
+      <aside id="sidebar">
+        <header id="sidebar-header">
+          <h1>KMZ Viewer</h1>
+          <div id="baselayer-switcher"></div>
+        </header>
+        <div id="dropzone"></div>
+        <div id="layer-tree"></div>
+        <div id="warnings"></div>
+      </aside>
+      <div id="map"></div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

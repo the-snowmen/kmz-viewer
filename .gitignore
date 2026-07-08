@@ -1,0 +1,17 @@
+node_modules/
+dist/
+dist-ssr/
+*.local
+.DS_Store
+
+# Vite / editor
+.vite/
+*.log
+npm-debug.log*
+
+# Tauri (Rust)
+src-tauri/target/
+src-tauri/gen/
+
+# Test / coverage
+coverage/

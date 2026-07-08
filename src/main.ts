@@ -1,0 +1,19 @@
+import 'maplibre-gl/dist/maplibre-gl.css';
+import './styles/app.css';
+import { App } from './app/App.ts';
+
+function required(id: string): HTMLElement {
+  const el = document.getElementById(id);
+  if (!el) throw new Error(`Missing #${id} element`);
+  return el;
+}
+
+const app = new App({
+  map: required('map'),
+  dropzone: required('dropzone'),
+  layerTree: required('layer-tree'),
+  warnings: required('warnings'),
+  baseSwitcher: required('baselayer-switcher'),
+});
+
+void app.start();

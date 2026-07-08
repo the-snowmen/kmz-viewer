@@ -1,0 +1,46 @@
+import type { BBox, KmlDocument, Position } from '../model/types.ts';
+
+/** A selectable base map. */
+export interface BaseLayerDef {
+  id: string;
+  label: string;
+  attribution: string;
+}
+
+export interface FeatureClickEvent {
+  featureId: string;
+  lngLat: Position;
+}
+
+/**
+ * The contract between the app/UI and any rendering engine. MapLibre satisfies
+ * it today; a Cesium 3D adapter can satisfy it later without changes above this
+ * line. Everything here speaks in model terms (nodeId/featureId/Position/BBox)
+ * — no engine-specific types leak through.
+ */
+export interface RendererAdapter {
+  init(container: HTMLElement, opts: { initialBaseLayerId: string }): Promise<void>;
+
+  /** Build sources/layers for a document. Replaces any previous document. */
+  loadDocument(doc: KmlDocument): Promise<void>;
+  /** Remove all document sources/layers and free engine resources. */
+  clearDocument(): void;
+
+  /** Show/hide an entire subtree (folder) by node id. */
+  setNodeVisible(nodeId: string, visible: boolean): void;
+  /** Show/hide a single renderable feature by id. */
+  setFeatureVisible(featureId: string, visible: boolean): void;
+
+  flyToNode(nodeId: string): void;
+  fitBounds(bbox: BBox): void;
+
+  listBaseLayers(): BaseLayerDef[];
+  setBaseLayer(id: string): void;
+
+  onFeatureClick(cb: (e: FeatureClickEvent) => void): void;
+
+  /** Show a popup at a coordinate with pre-sanitized HTML content. */
+  showPopup(lngLat: Position, contentHtml: string): void;
+
+  destroy(): void;
+}
