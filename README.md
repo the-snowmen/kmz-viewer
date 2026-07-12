@@ -10,15 +10,15 @@ It does one thing well: **open a `.kmz`/`.kml` and look at it.** No spatial anal
 - 📍 **Points, paths, polygons** — rendered on a WebGL map with per-feature KML styling (colors, line widths, fills).
 - 🎨 **Custom icons & labels** — placemarks use their KML `IconStyle` images (with a colored-dot fallback), scale, and rotation; toggleable name labels.
 - ✨ **Hover highlight & clustering** — features highlight on hover; a toggle clusters dense point sets.
-- 🛰️ **Satellite basemap** — Esri World Imagery by default (no API key), plus OSM streets, dark, and blank base layers.
-- 🖼️ **Ground overlays** — georeferenced images draped on the map (with rotation support).
+- 🛰️ **Connected basemaps + offline fallback** — satellite imagery, OSM streets, Carto light/dark, and a blank base layer for reliable local-file viewing without a network.
+- 🖼️ **Ground overlays & legends** — georeferenced images draped on the map (with rotation support), plus KML `ScreenOverlay` image legends and a generated style fallback.
 - 💬 **Description balloons** — click a placemark for its popup; HTML is sanitized (DOMPurify) since KML is untrusted input.
 - 📦 **KMZ archives** — unzipped in-browser (fflate); icons and overlay images resolve from the archive.
 - 🔎 **Filter & keyboard nav** — type to filter the Places tree (matches keep their folder path); full keyboard navigation (arrows to move, →/← to expand/collapse, Space to toggle, Enter to fly-to).
 - 💾 **Remembers your setup** — base map and label/cluster toggles persist across sessions; a loading spinner and toasts give clear feedback.
 - 🔗 **Load anywhere** — drag-and-drop, file picker, `?src=<url>` query parameter, or (desktop) native "Open with" file association.
 - 🖥️ **Web + desktop** — the same build runs on GitHub Pages and as a standalone [Tauri](https://tauri.app) desktop app.
-- ⚡ **Lightweight** — ~246 KB gzipped, no UI framework. Large-archive decompression runs off the main thread (fflate).
+- ⚡ **Lightweight and bounded** — no UI framework; KMZ input, archive-entry, and expanded-size limits prevent accidental resource exhaustion.
 
 ## Tech stack
 
@@ -67,6 +67,7 @@ Core viewing, desktop packaging, and polish (filtering, keyboard nav, saved pref
 - Richer `BalloonStyle` templating and ExtendedData schemas.
 - `NetworkLink` fetching (with a CORS/security opt-in).
 - A CesiumJS 3D backend behind the existing `RendererAdapter` for terrain and `<Model>` support.
+- An optional DuckDB-Wasm spike for a future filterable attribute table; it is intentionally not part of the viewer bundle today.
 
 ## Known limitations vs Google Earth
 
@@ -75,7 +76,7 @@ Because the current backend is a 2D map, some Google Earth features are intentio
 - **No 3D:** no `<Model>` (COLLADA) rendering, terrain elevation, or altitude/extrusion.
 - **No tours / time animation:** `gx:Tour`, `<TimeStamp>`/`<TimeSpan>` time slider.
 - **NetworkLink** is not fetched (remote content + CORS).
-- **ScreenOverlay** (HUD logos/legends) is not positioned.
+- **ScreenOverlay** is supported for ordinary image legends; uncommon sizing and rotation variants may differ from Google Earth.
 - **GroundOverlay rotation** is approximated (MapLibre image sources can't truly rotate).
 - **PhotoOverlay**, `gx:Track`, and `<Region>` level-of-detail are not supported.
 

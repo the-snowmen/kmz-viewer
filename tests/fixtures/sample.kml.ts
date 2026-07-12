@@ -62,6 +62,13 @@ export const SAMPLE_KML = `<?xml version="1.0" encoding="UTF-8"?>
       </LatLonBox>
     </GroundOverlay>
 
+    <ScreenOverlay id="legend1">
+      <name>Sales legend</name>
+      <Icon><href>files/legend.png</href></Icon>
+      <overlayXY x="0" y="0" xunits="fraction" yunits="fraction"/>
+      <screenXY x="0.98" y="0.04" xunits="fraction" yunits="fraction"/>
+    </ScreenOverlay>
+
     <NetworkLink><name>remote</name><Link><href>http://x/y.kml</href></Link></NetworkLink>
   </Document>
 </kml>`;

@@ -8,6 +8,7 @@ import { BaseLayerSwitcher } from '../ui/BaseLayerSwitcher.ts';
 import { clear, el } from '../ui/dom.ts';
 import { DropZone } from '../ui/DropZone.ts';
 import { LayerTree } from '../ui/LayerTree.ts';
+import { Legend } from '../ui/Legend.ts';
 import { buildPopupHtml } from '../ui/Popup.ts';
 import { toast } from '../ui/Toast.ts';
 import { ViewOptions } from '../ui/ViewOptions.ts';
@@ -22,6 +23,7 @@ import { loadPrefs, savePrefs, type Prefs } from './prefs.ts';
 
 export interface AppElements {
   map: HTMLElement;
+  mapLegends: HTMLElement;
   dropzone: HTMLElement;
   viewOptions: HTMLElement;
   treeSearch: HTMLElement;
@@ -39,9 +41,12 @@ class CancelledError extends Error {}
 export class App {
   private readonly adapter: RendererAdapter = new MapLibreAdapter();
   private tree!: LayerTree;
+  private legends!: Legend;
   private currentDoc: KmlDocument | null = null;
   private currentResolver: AssetResolver | null = null;
   private readonly prefs: Prefs = loadPrefs();
+  /** Monotonic token: only the newest requested load may update the UI. */
+  private loadSequence = 0;
 
   constructor(private readonly els: AppElements) {}
 
@@ -86,9 +91,13 @@ export class App {
     this.buildTreeSearch();
 
     this.tree = new LayerTree(this.els.layerTree, {
-      onToggle: (nodeId, visible) => this.adapter.setNodeVisible(nodeId, visible),
+      onToggle: (nodeId, visible) => {
+        this.adapter.setNodeVisible(nodeId, visible);
+        this.legends.setNodeVisible(nodeId, visible);
+      },
       onFlyTo: (nodeId) => this.adapter.flyToNode(nodeId),
     });
+    this.legends = new Legend(this.els.mapLegends);
 
     this.adapter.onFeatureClick((e) => {
       const node = this.currentDoc?.nodeIndex.get(e.featureId);
@@ -142,17 +151,26 @@ export class App {
   }
 
   private async load(loader: () => Promise<LoadResult>): Promise<void> {
+    const sequence = ++this.loadSequence;
     this.setStatus('Loading…');
     this.setOverlay(true);
     try {
       const result = await loader();
+      // Drag/drop and URL loads can overlap. Never let an older, slower load
+      // replace a document the user opened more recently.
+      if (sequence !== this.loadSequence) {
+        result.resolver.dispose();
+        return;
+      }
       // Free the previous document's assets before swapping in the new one.
       this.currentResolver?.dispose();
       this.currentResolver = result.resolver;
       this.currentDoc = result.document;
 
       await this.adapter.loadDocument(result.document);
+      if (sequence !== this.loadSequence) return;
       this.tree.render(result.document);
+      this.legends.render(result.document);
       if (result.document.bounds) this.adapter.fitBounds(result.document.bounds);
       this.renderWarnings(result.document, result.fileName);
       toast(this.els.toasts, `Loaded ${result.fileName}`, 'success');
@@ -165,7 +183,7 @@ export class App {
       this.setStatus(`Failed to load: ${message}`, true);
       toast(this.els.toasts, `Could not load file: ${message}`, 'error');
     } finally {
-      this.setOverlay(false);
+      if (sequence === this.loadSequence) this.setOverlay(false);
     }
   }
 
@@ -190,12 +208,27 @@ export class App {
 
     const total = warnings.reduce((n, w) => n + w.count, 0);
     const details = el('details', { class: 'warnings' });
-    details.append(el('summary', {}, `${total} unsupported feature(s) skipped`));
+    details.append(el('summary', {}, `Compatibility report — ${total} item${total === 1 ? '' : 's'}`));
     const list = el('ul', {});
     for (const w of warnings) {
-      list.append(el('li', {}, `${w.kind} ×${w.count}: ${w.message}`));
+      list.append(el('li', {}, `${w.disposition} · ${w.kind} ×${w.count}: ${w.message}`));
     }
-    details.append(list);
+    const report = warnings.map((w) => `${w.disposition}: ${w.kind} ×${w.count} — ${w.message}`).join('\n');
+    const copy = el('button', {
+      class: 'compatibility-copy',
+      type: 'button',
+      onclick: () => void this.copyReport(report),
+    }, 'Copy report');
+    details.append(list, copy);
     this.els.warnings.append(details);
+  }
+
+  private async copyReport(report: string): Promise<void> {
+    try {
+      await navigator.clipboard.writeText(report);
+      toast(this.els.toasts, 'Compatibility report copied', 'success');
+    } catch {
+      toast(this.els.toasts, 'Could not copy report', 'error');
+    }
   }
 }

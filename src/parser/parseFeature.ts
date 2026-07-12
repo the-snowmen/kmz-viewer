@@ -3,6 +3,7 @@ import type {
   KmlNode,
   PlacemarkNode,
   Position,
+  ScreenOverlayNode,
   Warning,
   WarningKind,
 } from '../model/types.ts';
@@ -48,10 +49,15 @@ function genId(ctx: ParseContext, el: Element, prefix: string): string {
   return id;
 }
 
-function warn(ctx: ParseContext, kind: WarningKind, message: string): void {
+function warn(
+  ctx: ParseContext,
+  kind: WarningKind,
+  message: string,
+  disposition: Warning['disposition'] = 'skipped',
+): void {
   const existing = ctx.warnings.get(kind);
   if (existing) existing.count += 1;
-  else ctx.warnings.set(kind, { kind, message, count: 1 });
+  else ctx.warnings.set(kind, { kind, message, count: 1, disposition });
 }
 
 /** Parse the ordered feature children of a container (kml/Document/Folder). */
@@ -78,8 +84,7 @@ function parseFeature(el: Element, ctx: ParseContext): KmlNode | null {
       warn(ctx, 'NetworkLink', 'NetworkLink is not fetched (remote content, CORS).');
       return null;
     case 'ScreenOverlay':
-      warn(ctx, 'ScreenOverlay', 'ScreenOverlay (HUD anchored) is not shown.');
-      return null;
+      return screenOverlay(el, ctx);
     case 'PhotoOverlay':
       warn(ctx, 'PhotoOverlay', 'PhotoOverlay is not supported.');
       return null;
@@ -156,7 +161,7 @@ function groundOverlay(el: Element, ctx: ParseContext): GroundOverlayNode | null
   const icon = childElement(el, 'Icon');
   const rawHref = icon ? childText(icon, 'href') : undefined;
   if (!box || !rawHref) {
-    warn(ctx, 'ScreenOverlay', 'GroundOverlay without LatLonBox/Icon skipped.');
+    warn(ctx, 'ParseError', 'GroundOverlay without LatLonBox/Icon skipped.');
     return null;
   }
 
@@ -175,6 +180,14 @@ function groundOverlay(el: Element, ctx: ParseContext): GroundOverlayNode | null
     drawOrder: childNumber(el, 'drawOrder'),
     color: parseKmlColor(childText(el, 'color')),
   };
+  if (node.latLonBox.rotation !== 0) {
+    warn(
+      ctx,
+      'ParseError',
+      'GroundOverlay rotation is approximated on the 2D map.',
+      'approximated',
+    );
+  }
   ctx.bounds.any = true;
   ctx.bounds.west = Math.min(ctx.bounds.west, west);
   ctx.bounds.east = Math.max(ctx.bounds.east, east);
@@ -182,6 +195,43 @@ function groundOverlay(el: Element, ctx: ParseContext): GroundOverlayNode | null
   ctx.bounds.north = Math.max(ctx.bounds.north, north);
   ctx.nodeIndex.set(node.id, node);
   return node;
+}
+
+function screenOverlay(el: Element, ctx: ParseContext): ScreenOverlayNode | null {
+  const icon = childElement(el, 'Icon');
+  const rawHref = icon ? childText(icon, 'href') : undefined;
+  if (!rawHref) {
+    warn(ctx, 'ScreenOverlay', 'ScreenOverlay without an Icon href skipped.');
+    return null;
+  }
+
+  const base = readBase(el, ctx, 'screen-overlay');
+  const node: ScreenOverlayNode = {
+    kind: 'screenOverlay',
+    ...base,
+    iconHref: ctx.resolveHref(rawHref),
+    screenXY: parseOverlayPoint(childElement(el, 'screenXY')),
+    overlayXY: parseOverlayPoint(childElement(el, 'overlayXY')),
+    drawOrder: childNumber(el, 'drawOrder'),
+  };
+  ctx.nodeIndex.set(node.id, node);
+  return node;
+}
+
+function parseOverlayPoint(el: Element | null): ScreenOverlayNode['screenXY'] {
+  const x = Number(el?.getAttribute('x') ?? 0);
+  const y = Number(el?.getAttribute('y') ?? 0);
+  return {
+    x: Number.isFinite(x) ? x : 0,
+    y: Number.isFinite(y) ? y : 0,
+    xUnits: overlayUnit(el, 'xunits'),
+    yUnits: overlayUnit(el, 'yunits'),
+  };
+}
+
+function overlayUnit(el: Element | null, attr: string): ScreenOverlayNode['screenXY']['xUnits'] {
+  const value = el?.getAttribute(attr) ?? el?.getAttribute(attr.replace('units', 'Units'));
+  return value === 'pixels' || value === 'insetPixels' ? value : 'fraction';
 }
 
 function parseExtendedData(el: Element): Record<string, string> | undefined {

@@ -134,7 +134,19 @@ export interface GroundOverlayNode extends NodeBase {
   color?: Rgba;
 }
 
-export type KmlNode = DocumentNode | FolderNode | PlacemarkNode | GroundOverlayNode;
+/** A viewport-anchored KML overlay, commonly used as a map legend. */
+export interface ScreenOverlayNode extends NodeBase {
+  kind: 'screenOverlay';
+  /** Resolved image URL (blob: for KMZ assets). */
+  iconHref: string;
+  /** Position of the overlay's anchor in the viewport. */
+  screenXY: { x: number; y: number; xUnits: HotspotUnit; yUnits: HotspotUnit };
+  /** Position inside the image that is attached to screenXY. */
+  overlayXY: { x: number; y: number; xUnits: HotspotUnit; yUnits: HotspotUnit };
+  drawOrder?: number;
+}
+
+export type KmlNode = DocumentNode | FolderNode | PlacemarkNode | GroundOverlayNode | ScreenOverlayNode;
 
 /** A node that has renderable children (Document or Folder). */
 export type ContainerNode = DocumentNode | FolderNode;
@@ -157,10 +169,14 @@ export type WarningKind =
   | 'TimePrimitive'
   | 'ParseError';
 
+/** How the viewer handled a KML construct it cannot reproduce exactly. */
+export type CompatibilityDisposition = 'approximated' | 'skipped';
+
 export interface Warning {
   kind: WarningKind;
   message: string;
   count: number;
+  disposition: CompatibilityDisposition;
 }
 
 // ---------------------------------------------------------------------------

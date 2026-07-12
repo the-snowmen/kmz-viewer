@@ -32,10 +32,18 @@ export const BASE_LAYERS: BaseLayerSpec[] = [
     attribution: '© OpenStreetMap contributors',
   },
   {
-    id: 'dark',
-    label: 'Dark',
-    background: '#0b0f14',
-    attribution: '',
+    id: 'carto-light',
+    label: 'Light (Carto)',
+    tiles: ['https://a.basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png'],
+    maxzoom: 20,
+    attribution: '© OpenStreetMap contributors © CARTO',
+  },
+  {
+    id: 'carto-dark',
+    label: 'Dark (Carto)',
+    tiles: ['https://a.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png'],
+    maxzoom: 20,
+    attribution: '© OpenStreetMap contributors © CARTO',
   },
   {
     id: 'blank',

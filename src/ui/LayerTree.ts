@@ -14,6 +14,7 @@ const ICONS: Record<KmlNode['kind'], string> = {
   folder: '📂',
   placemark: '📍',
   groundOverlay: '🖼️',
+  screenOverlay: '🏷️',
 };
 
 interface RowRef {
@@ -57,7 +58,7 @@ export class LayerTree {
     clear(this.container);
 
     for (const node of doc.nodeIndex.values()) {
-      if (node.kind === 'placemark' || node.kind === 'groundOverlay') {
+      if (node.kind === 'placemark' || node.kind === 'groundOverlay' || node.kind === 'screenOverlay') {
         this.leafVisible.set(node.id, node.visibility);
       }
     }

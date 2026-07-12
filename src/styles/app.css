@@ -243,6 +243,17 @@ body.dragging::after {
   padding-left: 18px;
 }
 
+.compatibility-copy {
+  margin-top: 6px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 4px 6px;
+  color: var(--fg);
+  background: var(--bg-elev);
+  cursor: pointer;
+  font-size: 12px;
+}
+
 /* --- Tree search --------------------------------------------------------- */
 #tree-search {
   padding: 8px 14px 0;
@@ -273,6 +284,51 @@ body.dragging::after {
   flex: 1;
   height: 100%;
   position: relative;
+}
+
+#map-legends {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+
+.kml-screen-overlay {
+  position: absolute;
+  max-width: min(35vw, 360px);
+  max-height: min(45vh, 420px);
+  object-fit: contain;
+}
+
+.generated-legend {
+  position: absolute;
+  right: 12px;
+  bottom: 34px;
+  width: min(260px, 35vw);
+  max-height: 40vh;
+  overflow: auto;
+  padding: 9px 10px;
+  border: 1px solid rgba(0, 0, 0, 0.22);
+  border-radius: 6px;
+  color: #111;
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
+  font-size: 12px;
+}
+
+.legend-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 5px;
+}
+
+.legend-swatch {
+  width: 14px;
+  height: 14px;
+  flex: 0 0 14px;
+  border: 1px solid rgba(0, 0, 0, 0.35);
+  border-radius: 50%;
 }
 
 #map-overlay {
@@ -379,4 +435,8 @@ body.dragging::after {
 
 .maplibregl-popup-content {
   color: #111;
+}
+
+.kv-balloon {
+  min-width: 140px;
 }

@@ -1,4 +1,5 @@
 import type { PlacemarkNode } from '../model/types.ts';
+import { rgbaToCss } from '../parser/kmlColor.ts';
 import { sanitizeHtml } from '../security/sanitizeHtml.ts';
 
 /**
@@ -9,9 +10,7 @@ import { sanitizeHtml } from '../security/sanitizeHtml.ts';
  */
 export function buildPopupHtml(node: PlacemarkNode): string {
   const balloonText = node.style.balloon?.text;
-  if (balloonText) {
-    return sanitizeHtml(substituteTokens(balloonText, node));
-  }
+  if (balloonText) return wrapBalloon(substituteTokens(balloonText, node), node);
 
   const parts: string[] = [];
   if (node.name) parts.push(`<h3 class="kv-popup-title">${escapeText(node.name)}</h3>`);
@@ -28,7 +27,16 @@ export function buildPopupHtml(node: PlacemarkNode): string {
   }
 
   if (parts.length === 0) parts.push('<em>(no description)</em>');
-  return sanitizeHtml(parts.join(''));
+  return wrapBalloon(parts.join(''), node);
+}
+
+function wrapBalloon(content: string, node: PlacemarkNode): string {
+  const style = node.style.balloon;
+  const css = [
+    style?.bgColor ? `background-color:${rgbaToCss(style.bgColor)}` : '',
+    style?.textColor ? `color:${rgbaToCss(style.textColor)}` : '',
+  ].filter(Boolean).join(';');
+  return sanitizeHtml(`<div class="kv-balloon"${css ? ` style="${css}"` : ''}>${content}</div>`);
 }
 
 function substituteTokens(template: string, node: PlacemarkNode): string {

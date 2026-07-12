@@ -17,6 +17,25 @@ fn get_opened_file(state: tauri::State<OpenedFile>) -> Option<String> {
     state.0.lock().unwrap().clone()
 }
 
+/// Read a KML/KMZ selected through the native UI. Keeping this in Rust avoids
+/// granting the frontend a broad filesystem capability.
+#[tauri::command]
+fn read_kml_file(path: String) -> Result<Vec<u8>, String> {
+    let extension = std::path::Path::new(&path)
+        .extension()
+        .and_then(|value| value.to_str())
+        .map(str::to_ascii_lowercase);
+    if !matches!(extension.as_deref(), Some("kml") | Some("kmz")) {
+        return Err("Only .kml and .kmz files can be opened.".into());
+    }
+    let metadata = std::fs::metadata(&path).map_err(|error| error.to_string())?;
+    const MAX_INPUT_BYTES: u64 = 250 * 1024 * 1024;
+    if metadata.len() > MAX_INPUT_BYTES {
+        return Err("File exceeds the 250 MB safety limit.".into());
+    }
+    std::fs::read(path).map_err(|error| error.to_string())
+}
+
 /// Pick the first `.kml`/`.kmz` path out of a process argument list.
 fn extract_path(args: &[String]) -> Option<String> {
     args.iter()
@@ -47,7 +66,6 @@ pub fn run() {
 
     builder
         .plugin(tauri_plugin_dialog::init())
-        .plugin(tauri_plugin_fs::init())
         .manage(OpenedFile::default())
         .setup(|app| {
             let args: Vec<String> = std::env::args().collect();
@@ -56,7 +74,7 @@ pub fn run() {
             }
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![get_opened_file])
+        .invoke_handler(tauri::generate_handler![get_opened_file, read_kml_file])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")
         .run(|_app, event| {

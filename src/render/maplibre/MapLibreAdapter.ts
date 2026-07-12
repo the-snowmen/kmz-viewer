@@ -311,9 +311,8 @@ export class MapLibreAdapter implements RendererAdapter {
       type: 'fill',
       source: SRC.polygons,
       paint: {
-        'fill-color': ['get', 'fillColor'],
-        // Bump fill opacity slightly on hover.
-        'fill-opacity': hoverCase(['get', 'fillOpacity'], ['+', ['get', 'fillOpacity'], 0.2]),
+        'fill-color': hoverCase(['get', 'fillColor'], ['get', 'hoverFillColor']),
+        'fill-opacity': hoverCase(['get', 'fillOpacity'], ['get', 'hoverFillOpacity']),
       },
     });
     map.addLayer({
@@ -321,8 +320,9 @@ export class MapLibreAdapter implements RendererAdapter {
       type: 'line',
       source: SRC.polygons,
       paint: {
-        'line-color': ['get', 'outlineColor'],
-        'line-width': 1.5,
+        'line-color': hoverCase(['get', 'outlineColor'], ['get', 'hoverOutlineColor']),
+        'line-width': hoverCase(['get', 'outlineWidth'], ['get', 'hoverOutlineWidth']),
+        'line-opacity': hoverCase(['get', 'outlineOpacity'], ['get', 'hoverOutlineOpacity']),
       },
     });
     map.addLayer({
@@ -331,9 +331,8 @@ export class MapLibreAdapter implements RendererAdapter {
       source: SRC.lines,
       layout: { 'line-cap': 'round', 'line-join': 'round' },
       paint: {
-        'line-color': ['get', 'lineColor'],
-        // Thicken lines on hover.
-        'line-width': hoverCase(['get', 'lineWidth'], ['*', ['get', 'lineWidth'], 2]),
+        'line-color': hoverCase(['get', 'lineColor'], ['get', 'hoverLineColor']),
+        'line-width': hoverCase(['get', 'lineWidth'], ['get', 'hoverLineWidth']),
       },
     });
 
@@ -399,7 +398,7 @@ export class MapLibreAdapter implements RendererAdapter {
         'text-field': this.labelsVisible ? ['coalesce', ['get', 'title'], ''] : '',
         'text-font': FONT_STACK,
         'text-optional': true,
-        'text-size': 12,
+        'text-size': ['get', 'labelSize'],
         'text-offset': [0, 1.1],
         'text-anchor': 'top',
         'text-allow-overlap': false,
@@ -407,7 +406,7 @@ export class MapLibreAdapter implements RendererAdapter {
       paint: {
         // Fade slightly on hover as the highlight cue for points.
         'icon-opacity': hoverCase(1, 0.7),
-        'text-color': '#ffffff',
+        'text-color': ['get', 'labelColor'],
         'text-halo-color': '#06131f',
         'text-halo-width': 1.4,
       },

@@ -1,5 +1,9 @@
 import { unzip } from 'fflate';
 
+/** Archive limits protect the main process from zip bombs and accidental dumps. */
+export const MAX_ARCHIVE_ENTRIES = 10_000;
+export const MAX_UNCOMPRESSED_BYTES = 500 * 1024 * 1024;
+
 export interface UnzippedArchive {
   /** Archive path (normalized, forward slashes) → file bytes. */
   entries: Map<string, Uint8Array>;
@@ -22,9 +26,17 @@ export async function unzipKmz(data: Uint8Array): Promise<UnzippedArchive> {
   });
 
   const entries = new Map<string, Uint8Array>();
+  let totalBytes = 0;
   for (const [name, bytes] of Object.entries(raw)) {
     // Skip directory entries (zero-length, trailing slash).
     if (name.endsWith('/')) continue;
+    if (entries.size >= MAX_ARCHIVE_ENTRIES) {
+      throw new Error(`KMZ has more than ${MAX_ARCHIVE_ENTRIES.toLocaleString()} files.`);
+    }
+    totalBytes += bytes.byteLength;
+    if (totalBytes > MAX_UNCOMPRESSED_BYTES) {
+      throw new Error(`KMZ expands beyond the ${MAX_UNCOMPRESSED_BYTES / 1024 / 1024} MB safety limit.`);
+    }
     entries.set(normalizePath(name), bytes);
   }
 

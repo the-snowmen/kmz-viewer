@@ -62,6 +62,15 @@ describe('parseKml', () => {
     }
   });
 
+  it('parses a viewport-anchored ScreenOverlay legend', () => {
+    const legend = doc.nodeIndex.get('legend1');
+    expect(legend?.kind).toBe('screenOverlay');
+    if (legend?.kind === 'screenOverlay') {
+      expect(legend.iconHref).toBe('resolved:files/legend.png');
+      expect(legend.screenXY).toMatchObject({ x: 0.98, y: 0.04, xUnits: 'fraction' });
+    }
+  });
+
   it('records unsupported constructs as warnings', () => {
     const nl = doc.warnings.find((w) => w.kind === 'NetworkLink');
     expect(nl?.count).toBe(1);

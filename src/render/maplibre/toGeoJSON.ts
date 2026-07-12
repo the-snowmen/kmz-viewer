@@ -20,12 +20,23 @@ export interface FeatureProps {
   fillColor: string;
   fillOpacity: number;
   outlineColor: string;
+  outlineWidth: number;
+  outlineOpacity: number;
+  hoverLineColor: string;
+  hoverLineWidth: number;
+  hoverFillColor: string;
+  hoverFillOpacity: number;
+  hoverOutlineColor: string;
+  hoverOutlineWidth: number;
+  hoverOutlineOpacity: number;
   // Icon inputs — `iconHref` is the resolved image URL ('' when none). The
   // renderer registers images and fills in `iconId` (the map's image name).
   iconHref: string;
   iconScale: number;
   iconRotate: number;
   iconId: string;
+  labelColor: string;
+  labelSize: number;
   [key: string]: string | number;
 }
 
@@ -83,20 +94,44 @@ function emitGeometry(node: PlacemarkNode, geom: Geometry, buckets: Buckets): vo
 
 function featureProps(node: PlacemarkNode): FeatureProps {
   const s: ResolvedStyle = node.style;
-  const fillRgba = s.poly && s.poly.fill ? s.poly.color : DEFAULT_FILL;
+  const hover: ResolvedStyle = node.highlightStyle ?? s;
+  const normal = paintProps(s);
+  const highlight = paintProps(hover);
   return {
     featureId: node.id,
     title: node.name ?? '',
     pointColor: rgbaToCss(s.icon?.color ?? DEFAULT_POINT),
-    lineColor: rgbaToCss(s.line?.color ?? DEFAULT_LINE),
-    lineWidth: s.line?.width ?? 2,
-    fillColor: rgbaToCss({ ...fillRgba, a: 1 }),
-    fillOpacity: s.poly ? (s.poly.fill ? s.poly.color.a : 0) : DEFAULT_FILL.a,
-    outlineColor: rgbaToCss(s.line?.color ?? s.poly?.color ?? DEFAULT_LINE),
+    ...normal,
+    hoverLineColor: highlight.lineColor,
+    hoverLineWidth: highlight.lineWidth,
+    hoverFillColor: highlight.fillColor,
+    hoverFillOpacity: highlight.fillOpacity,
+    hoverOutlineColor: highlight.outlineColor,
+    hoverOutlineWidth: highlight.outlineWidth,
+    hoverOutlineOpacity: highlight.outlineOpacity,
     iconHref: s.icon?.href ?? '',
     iconScale: s.icon?.scale ?? 1,
     iconRotate: s.icon?.heading ?? 0,
     iconId: '', // filled in by the icon manager once images are registered
+    labelColor: rgbaToCss(s.label?.color ?? { r: 255, g: 255, b: 255, a: 1 }),
+    labelSize: Math.max(8, 12 * (s.label?.scale ?? 1)),
+  };
+}
+
+function paintProps(s: ResolvedStyle): Pick<
+  FeatureProps,
+  'lineColor' | 'lineWidth' | 'fillColor' | 'fillOpacity' | 'outlineColor' | 'outlineWidth' | 'outlineOpacity'
+> {
+  const fill = s.poly?.fill ? s.poly.color : DEFAULT_FILL;
+  const outline = s.poly?.outline === false ? 0 : 1;
+  return {
+    lineColor: rgbaToCss(s.line?.color ?? DEFAULT_LINE),
+    lineWidth: s.line?.width ?? 2,
+    fillColor: rgbaToCss({ ...fill, a: 1 }),
+    fillOpacity: s.poly ? (s.poly.fill ? s.poly.color.a : 0) : DEFAULT_FILL.a,
+    outlineColor: rgbaToCss(s.line?.color ?? s.poly?.color ?? DEFAULT_LINE),
+    outlineWidth: s.line?.width ?? 1.5,
+    outlineOpacity: outline,
   };
 }
 

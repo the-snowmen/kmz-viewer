@@ -29,13 +29,13 @@ export function descendants(node: KmlNode): KmlNode[] {
 
 /**
  * The set of "leaf" (renderable) node ids under `node`, inclusive. Placemarks
- * and ground overlays are renderable; containers are not. Used to map a layer
- * tree toggle to the concrete features that must show/hide.
+ * and screen overlays are renderable; containers are not. Used to map a layer
+ * tree toggle to the concrete items that must show/hide.
  */
 export function renderableIds(node: KmlNode): string[] {
   const out: string[] = [];
   const consider = (n: KmlNode): void => {
-    if (n.kind === 'placemark' || n.kind === 'groundOverlay') out.push(n.id);
+    if (n.kind === 'placemark' || n.kind === 'groundOverlay' || n.kind === 'screenOverlay') out.push(n.id);
   };
   consider(node);
   for (const d of descendants(node)) consider(d);

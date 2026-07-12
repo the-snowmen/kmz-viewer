@@ -10,6 +10,7 @@ function required(id: string): HTMLElement {
 
 const app = new App({
   map: required('map'),
+  mapLegends: required('map-legends'),
   dropzone: required('dropzone'),
   viewOptions: required('view-options'),
   treeSearch: required('tree-search'),
