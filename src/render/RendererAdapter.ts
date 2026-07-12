@@ -19,6 +19,12 @@ export type BaseLayerStatus =
   | { state: 'ready'; layerId: string }
   | { state: 'error'; layerId: string; message: string };
 
+export interface PreparedDocument {
+  document: KmlDocument;
+  /** Renderer-specific worker output. Other adapters may ignore it. */
+  preparedData?: unknown;
+}
+
 /**
  * The contract between the app/UI and any rendering engine. MapLibre satisfies
  * it today; a Cesium 3D adapter can satisfy it later without changes above this
@@ -28,8 +34,8 @@ export type BaseLayerStatus =
 export interface RendererAdapter {
   init(container: HTMLElement, opts: { initialBaseLayerId: string }): Promise<void>;
 
-  /** Build sources/layers for a document. Replaces any previous document. */
-  loadDocument(doc: KmlDocument): Promise<void>;
+  /** Synchronize visible document sources/layers, reusing unaffected inputs. */
+  loadDocument(doc: KmlDocument, sourceDocuments?: readonly PreparedDocument[]): Promise<void>;
   /** Remove all document sources/layers and free engine resources. */
   clearDocument(): void;
 

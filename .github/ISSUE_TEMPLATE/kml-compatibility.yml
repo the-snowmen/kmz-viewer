@@ -1,0 +1,47 @@
+name: KML/KMZ compatibility issue
+description: Report a file that does not load or display as expected
+title: "[Compatibility]: "
+labels: ["compatibility"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for helping improve KMZ Viewer. **Do not upload confidential files.** Share only a minimal, redacted sample if needed.
+  - type: dropdown
+    id: format
+    attributes:
+      label: File format
+      options: [KML, KMZ]
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Browser and operating system
+      placeholder: Chrome 140 on Windows 11
+    validations:
+      required: true
+  - type: textarea
+    id: observed
+    attributes:
+      label: What happened?
+      description: Include any message shown in the Issues panel.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Privacy-safe diagnostic report
+      description: Paste the report copied from the Issues panel. It excludes coordinates and feature attributes.
+      render: text
+  - type: textarea
+    id: sample
+    attributes:
+      label: Minimal redacted sample (optional)
+      description: Drag in a small sample only if it contains no private or sensitive information.

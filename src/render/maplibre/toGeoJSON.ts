@@ -8,10 +8,12 @@ import type {
   Rgba,
 } from '../../model/types.ts';
 import { visitAll } from '../../model/traverse.ts';
+import { MAX_RENDER_COORDINATES } from '../../model/statistics.ts';
 
 /** Feature property bag carried on every GeoJSON feature. */
 export interface FeatureProps {
   featureId: string;
+  renderId: number;
   title: string;
   // Data-driven paint inputs (pre-computed CSS strings / numbers).
   pointColor: string;
@@ -56,9 +58,13 @@ export function documentToGeoJSON(doc: KmlDocument): DocumentGeoJSON {
   const lines: GeoJSON.Feature<GeoJSON.LineString, FeatureProps>[] = [];
   const polygons: GeoJSON.Feature<GeoJSON.Polygon, FeatureProps>[] = [];
 
+  const stride = doc.statistics && doc.statistics.coordinateCount > MAX_RENDER_COORDINATES
+    ? Math.ceil(doc.statistics.coordinateCount / MAX_RENDER_COORDINATES)
+    : 1;
+  let renderId = 1;
   visitAll(doc, (node) => {
     if (node.kind !== 'placemark') return;
-    emitGeometry(node, node.geometry, { points, lines, polygons });
+    emitGeometry(node, node.geometry, { points, lines, polygons }, stride, renderId++);
   });
 
   return {
@@ -74,31 +80,48 @@ interface Buckets {
   polygons: GeoJSON.Feature<GeoJSON.Polygon, FeatureProps>[];
 }
 
-function emitGeometry(node: PlacemarkNode, geom: Geometry, buckets: Buckets): void {
-  const props = featureProps(node);
+function emitGeometry(node: PlacemarkNode, geom: Geometry, buckets: Buckets, stride: number, renderId: number): void {
+  const props = featureProps(node, renderId);
   switch (geom.type) {
     case 'Point':
-      buckets.points.push(feature('Point', geom.coordinates, props));
+      buckets.points.push(feature('Point', to2D(geom.coordinates), props));
       break;
     case 'LineString':
-      buckets.lines.push(feature('LineString', geom.coordinates, props));
+      buckets.lines.push(feature('LineString', decimate(geom.coordinates, stride, false).map(to2D), props));
       break;
     case 'Polygon':
-      buckets.polygons.push(feature('Polygon', geom.coordinates, props));
+      buckets.polygons.push(feature('Polygon', geom.coordinates.map((ring) => decimate(ring, stride, true).map(to2D)), props));
       break;
     case 'MultiGeometry':
-      for (const g of geom.geometries) emitGeometry(node, g, buckets);
+      for (const g of geom.geometries) emitGeometry(node, g, buckets, stride, renderId);
       break;
   }
 }
 
-function featureProps(node: PlacemarkNode): FeatureProps {
+function to2D(position: Position): [number, number] {
+  return [position[0], position[1]];
+}
+
+function decimate(coordinates: Position[], stride: number, closed: boolean): Position[] {
+  if (stride <= 1 || coordinates.length <= (closed ? 4 : 2)) return coordinates;
+  const last = coordinates[coordinates.length - 1]!;
+  const result: Position[] = [coordinates[0]!];
+  for (let index = stride; index < coordinates.length - 1; index += stride) {
+    result.push(coordinates[index]!);
+  }
+  if (result[result.length - 1] !== last) result.push(last);
+  if (closed && result.length < 4) return coordinates.slice(0, 4);
+  return result;
+}
+
+function featureProps(node: PlacemarkNode, renderId: number): FeatureProps {
   const s: ResolvedStyle = node.style;
   const hover: ResolvedStyle = node.highlightStyle ?? s;
   const normal = paintProps(s);
   const highlight = paintProps(hover);
   return {
     featureId: node.id,
+    renderId,
     title: node.name ?? '',
     pointColor: rgbaToCss(s.icon?.color ?? DEFAULT_POINT),
     ...normal,
@@ -142,7 +165,7 @@ function feature<T extends GeoJSON.Geometry>(
 ): GeoJSON.Feature<T, FeatureProps> {
   return {
     type: 'Feature',
-    id: props.featureId,
+    id: props.renderId,
     geometry: { type, coordinates } as unknown as T,
     properties: props,
   };

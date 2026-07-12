@@ -16,6 +16,7 @@ const app = new App({
   map: required('map'),
   mapLegends: required('map-legends'),
   viewOptions: required('view-options'),
+  featureInspector: required('feature-inspector'),
   treeSearch: required('tree-search'),
   layerTree: required('layer-tree'),
   warnings: required('warnings'),
@@ -28,7 +29,6 @@ const app = new App({
   emptyError: required('empty-error'),
   documentPanel: required('document-panel'),
   documentsPanel: required('documents-panel'),
-  documentTitle: required('document-title'),
   sidebarToggle: button('sidebar-toggle'),
   sidebarClose: button('sidebar-close'),
   sidebarResizer: required('sidebar-resizer'),
@@ -36,6 +36,8 @@ const app = new App({
   demoButton: required('empty-demo'),
   fitAllButton: required('fit-all'),
   openTableButton: required('open-table'),
+  issuesButton: button('issues-button'),
+  issuesCount: required('issues-count'),
   attributeTable: required('attribute-table'),
   themeSelect: required('theme-select') as HTMLSelectElement,
   basemapBanner: required('basemap-banner'),
@@ -43,6 +45,9 @@ const app = new App({
   basemapRetry: required('basemap-retry'),
   basemapBlank: required('basemap-blank'),
   loadingMessage: required('loading-message'),
+  compatibilityRoot: required('compatibility-root'),
+  aboutButton: button('about-button'),
+  aboutRoot: required('about-root'),
 });
 
 void app.start();

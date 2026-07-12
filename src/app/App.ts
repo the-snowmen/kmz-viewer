@@ -14,6 +14,10 @@ import { Legend } from '../ui/Legend.ts';
 import { buildPopupHtml } from '../ui/Popup.ts';
 import { toast } from '../ui/Toast.ts';
 import { ViewOptions } from '../ui/ViewOptions.ts';
+import { FeatureInspector } from '../ui/FeatureInspector.ts';
+import { CompatibilityPanel } from '../ui/CompatibilityPanel.ts';
+import { AboutPanel } from '../ui/AboutPanel.ts';
+import { LARGE_POINT_THRESHOLD, MAX_RENDERABLE_FEATURES } from '../model/statistics.ts';
 import {
   initialOpenPath,
   isTauri,
@@ -22,12 +26,13 @@ import {
   openNativeFile,
 } from '../platform/index.ts';
 import { clampSidebarWidth, loadPrefs, savePrefs, type Prefs, type ThemePreference } from './prefs.ts';
-import { combineDocuments, documentIdForFeature, namespaceDocument, type OpenDocument } from './documents.ts';
+import { combineDocuments, documentIdForFeature, namespaceDocument, namespaceRenderData, type OpenDocument } from './documents.ts';
 
 export interface AppElements {
   map: HTMLElement;
   mapLegends: HTMLElement;
   viewOptions: HTMLElement;
+  featureInspector: HTMLElement;
   treeSearch: HTMLElement;
   layerTree: HTMLElement;
   warnings: HTMLElement;
@@ -40,7 +45,6 @@ export interface AppElements {
   emptyError: HTMLElement;
   documentPanel: HTMLElement;
   documentsPanel: HTMLElement;
-  documentTitle: HTMLElement;
   sidebarToggle: HTMLButtonElement;
   sidebarClose: HTMLButtonElement;
   sidebarResizer: HTMLElement;
@@ -48,6 +52,8 @@ export interface AppElements {
   demoButton: HTMLElement;
   fitAllButton: HTMLElement;
   openTableButton: HTMLElement;
+  issuesButton: HTMLButtonElement;
+  issuesCount: HTMLElement;
   attributeTable: HTMLElement;
   themeSelect: HTMLSelectElement;
   basemapBanner: HTMLElement;
@@ -55,6 +61,9 @@ export interface AppElements {
   basemapRetry: HTMLElement;
   basemapBlank: HTMLElement;
   loadingMessage: HTMLElement;
+  compatibilityRoot: HTMLElement;
+  aboutButton: HTMLButtonElement;
+  aboutRoot: HTMLElement;
 }
 
 type AppState = 'empty' | 'loading' | 'loaded' | 'error';
@@ -68,9 +77,14 @@ export class App {
   private documentsPanel!: DocumentsPanel;
   private attributeTable!: AttributeTable;
   private baseSwitcher!: BaseLayerSwitcher;
+  private viewOptions!: ViewOptions;
+  private featureInspector!: FeatureInspector;
+  private compatibility!: CompatibilityPanel;
+  private about!: AboutPanel;
   private readonly documents: OpenDocument[] = [];
   private activeDocumentId: string | null = null;
   private combinedDocument: KmlDocument | null = null;
+  private selectedFeatureId: string | null = null;
   private tableOpen = false;
   private documentSequence = 0;
   private readonly prefs: Prefs = loadPrefs();
@@ -106,8 +120,16 @@ export class App {
       onSelect: (featureId) => this.selectFeature(featureId, true),
       onClose: () => this.setTableOpen(false),
     });
+    this.featureInspector = new FeatureInspector(this.els.featureInspector, {
+      onClose: () => this.clearSelection(),
+      onZoom: (featureId) => this.adapter.flyToNode(featureId),
+      onNavigate: (featureId) => this.selectFeature(featureId, true),
+      onCopy: (text, label) => void this.copyInspectorText(text, label),
+    });
+    this.compatibility = new CompatibilityPanel(this.els.compatibilityRoot, this.els.issuesButton, this.els.issuesCount, (report) => void this.copyDiagnosticReport(report));
+    this.about = new AboutPanel(this.els.aboutRoot);
     this.openDialog = new OpenDialog(this.els.openDialogRoot, {
-      onFile: (file, mode) => void this.load(() => loadFile(file), mode),
+      onFile: (file, mode) => void this.load(() => loadFile(file, { onStatus: (message) => this.setLoadingMessage(message) }), mode),
       onUrl: (url, mode) => void this.loadRemote(url, mode),
       onDemo: (mode) => void this.loadDemo(mode),
       nativeOpen: isTauri() ? (mode) => void this.loadMaybe(() => openNativeFile(), mode) : undefined,
@@ -127,7 +149,7 @@ export class App {
       this.prefs.baseLayerId,
       (id) => this.selectBaseLayer(id),
     );
-    new ViewOptions(this.els.viewOptions, {
+    this.viewOptions = new ViewOptions(this.els.viewOptions, {
       onLabelsToggle: (value) => {
         this.adapter.setLabelsVisible(value);
         this.updatePrefs({ labels: value });
@@ -142,7 +164,7 @@ export class App {
       const hits = event.featureIds.flatMap((featureId) => {
         const document = this.documentForFeature(featureId);
         const node = this.combinedDocument?.nodeIndex.get(featureId);
-        return document && node?.kind === 'placemark' ? [{ featureId, documentTitle: document.title, name: node.name ?? '', geometryType: node.geometry.type }] : [];
+        return document && node?.kind === 'placemark' ? [{ featureId, documentTitle: this.documentDisplayName(document), name: node.name ?? '', geometryType: node.geometry.type }] : [];
       });
       if (hits.length === 1) this.openFeature(hits[0]!.featureId, event.lngLat);
       else if (hits.length > 1) {
@@ -165,7 +187,9 @@ export class App {
     this.els.fitAllButton.addEventListener('click', () => {
       if (this.combinedDocument?.bounds) this.adapter.fitBounds(this.combinedDocument.bounds);
     });
-    this.els.openTableButton.addEventListener('click', () => this.setTableOpen(true));
+    this.els.openTableButton.addEventListener('click', () => this.setTableOpen(!this.tableOpen));
+    this.els.issuesButton.addEventListener('click', () => this.compatibility.open());
+    this.els.aboutButton.addEventListener('click', () => this.about.open());
     this.els.themeSelect.value = this.prefs.theme;
     this.els.themeSelect.addEventListener('change', () => {
       const theme = this.els.themeSelect.value as ThemePreference;
@@ -229,8 +253,12 @@ export class App {
 
   private setState(state: AppState): void {
     const hasDocument = this.documents.length > 0;
+    if (!hasDocument && this.tableOpen) this.setTableOpen(false);
     this.els.sidebarEmpty.hidden = hasDocument;
     this.els.documentPanel.hidden = !hasDocument;
+    this.els.fitAllButton.toggleAttribute('disabled', !hasDocument);
+    this.els.openTableButton.toggleAttribute('disabled', !hasDocument);
+    if (!hasDocument && state !== 'error') this.compatibility?.clear();
     this.setOverlay(state === 'loading');
     document.body.dataset.appState = state;
     if (state !== 'error') this.els.emptyError.hidden = true;
@@ -241,7 +269,9 @@ export class App {
     await this.load(async () => {
       const response = await fetch(url);
       if (!response.ok) throw new Error('The bundled demo could not be loaded.');
-      return loadBytes(new Uint8Array(await response.arrayBuffer()), 'demo.kml');
+      return loadBytes(new Uint8Array(await response.arrayBuffer()), 'demo.kml', {
+        onStatus: (message) => this.setLoadingMessage(message),
+      });
     }, mode);
   }
 
@@ -257,6 +287,7 @@ export class App {
           ? `Downloading ${mb} of ${(total / 1024 / 1024).toFixed(1)} MB…`
           : `Downloading ${mb} MB…`;
       },
+      onStatus: (message) => this.setLoadingMessage(message),
     }), mode);
     if (this.activeDownload === controller) this.activeDownload = null;
   }
@@ -306,8 +337,11 @@ export class App {
         result.resolver.dispose();
         return;
       }
+      await yieldMainThread();
       const id = `doc-${++this.documentSequence}`;
       const namespaced = namespaceDocument(result.document, id);
+      const renderData = namespaceRenderData(result.renderData, id);
+      await yieldMainThread();
       const entry: OpenDocument = {
         id,
         fileName: result.fileName,
@@ -315,6 +349,7 @@ export class App {
         document: namespaced,
         resolver: result.resolver,
         visible: true,
+        renderData,
       };
       if (mode === 'replace' && this.activeDocumentId) {
         const index = this.documents.findIndex((document) => document.id === this.activeDocumentId);
@@ -324,8 +359,10 @@ export class App {
         } else this.documents.push(entry);
       } else this.documents.push(entry);
       this.activeDocumentId = id;
+      this.applyLargeDocumentDefaults(entry.document);
       await this.renderCombined();
       if (sequence !== this.loadSequence) return;
+      await yieldMainThread();
       this.renderActiveDocument();
       if (entry.document.bounds) this.adapter.fitBounds(entry.document.bounds);
       this.setState('loaded');
@@ -333,6 +370,7 @@ export class App {
     } catch (error) {
       if (error instanceof CancelledError || (error as Error).name === 'AbortError') return;
       const message = (error as Error).message;
+      this.compatibility.renderError(message);
       this.setState(this.documents.length ? 'loaded' : 'error');
       if (this.documents.length === 0) {
         this.els.emptyError.textContent = message;
@@ -347,8 +385,19 @@ export class App {
 
   private async renderCombined(): Promise<void> {
     this.combinedDocument = combineDocuments(this.documents);
-    await this.adapter.loadDocument(this.combinedDocument);
-    this.adapter.setSelectedFeature(null);
+    await yieldMainThread();
+    await this.adapter.loadDocument(
+      this.combinedDocument,
+      this.documents.filter((entry) => entry.visible).map((entry) => ({
+        document: entry.document,
+        preparedData: entry.renderData,
+      })),
+    );
+    if (this.selectedFeatureId && this.combinedDocument.nodeIndex.has(this.selectedFeatureId)) {
+      this.adapter.setSelectedFeature(this.selectedFeatureId);
+    } else {
+      this.clearSelection();
+    }
     this.documentsPanel.render(this.documents, this.activeDocumentId);
   }
 
@@ -361,7 +410,6 @@ export class App {
       this.setState('empty');
       return;
     }
-    this.els.documentTitle.textContent = active.title;
     this.tree.render(active.document);
     if (active.visible) this.legends.render(active.document); else this.legends.clear();
     this.renderWarnings(active.document, active.fileName);
@@ -403,6 +451,8 @@ export class App {
 
   private setTableOpen(open: boolean): void {
     this.tableOpen = open;
+    this.els.openTableButton.setAttribute('aria-pressed', String(open));
+    this.els.openTableButton.classList.toggle('active', open);
     if (!open) this.attributeTable.clear();
     else {
       const active = this.activeDocument();
@@ -413,10 +463,33 @@ export class App {
   private selectFeature(featureId: string, flyTo: boolean): void {
     const documentId = documentIdForFeature(featureId);
     if (documentId && documentId !== this.activeDocumentId) this.activateDocument(documentId);
+    this.selectedFeatureId = featureId;
     this.tree.select(featureId);
     this.attributeTable.select(featureId);
     this.adapter.setSelectedFeature(featureId);
+    this.renderFeatureInspector(featureId);
     if (flyTo) this.adapter.flyToNode(featureId);
+  }
+
+  private clearSelection(): void {
+    this.selectedFeatureId = null;
+    this.tree?.select(null);
+    this.attributeTable?.select(null);
+    this.adapter.setSelectedFeature(null);
+    this.featureInspector?.clear();
+  }
+
+  private renderFeatureInspector(featureId: string): void {
+    const source = this.documentForFeature(featureId);
+    const node = source?.document.nodeIndex.get(featureId);
+    if (!source || node?.kind !== 'placemark') {
+      this.featureInspector.clear();
+      return;
+    }
+    const ids = [...source.document.nodeIndex.values()]
+      .filter((candidate): candidate is import('../model/types.ts').PlacemarkNode => candidate.kind === 'placemark')
+      .map((candidate) => candidate.id);
+    this.featureInspector.render(node, { title: source.title, fileName: source.fileName }, ids);
   }
 
   private openFeature(featureId: string, lngLat: import('../model/types.ts').Position): void {
@@ -434,6 +507,10 @@ export class App {
     return this.documents.find((entry) => entry.id === id);
   }
 
+  private documentDisplayName(document: OpenDocument): string {
+    return document.title === document.fileName ? document.fileName : `${document.title} · ${document.fileName}`;
+  }
+
   private setStatus(message: string, isError = false): void {
     clear(this.els.warnings);
     this.els.warnings.append(el('div', { class: isError ? 'status status-error' : 'status' }, message));
@@ -445,24 +522,66 @@ export class App {
     for (const node of doc.nodeIndex.values()) {
       if (node.kind === 'placemark' || node.kind === 'groundOverlay') features += 1;
     }
-    this.els.warnings.append(el('div', { class: 'status' }, `${features} feature${features === 1 ? '' : 's'} · ${fileName}`));
-    if (doc.warnings.length === 0) return;
-    const total = doc.warnings.reduce((sum, warning) => sum + warning.count, 0);
-    const details = el('details', { class: 'warnings' });
-    details.append(el('summary', {}, `Compatibility report · ${total}`));
-    const list = el('ul');
-    for (const warning of doc.warnings) list.append(el('li', {}, `${warning.disposition} · ${warning.kind} ×${warning.count}: ${warning.message}`));
-    const report = doc.warnings.map((warning) => `${warning.disposition}: ${warning.kind} ×${warning.count} — ${warning.message}`).join('\n');
-    details.append(list, el('button', { class: 'button button-ghost button-compact', type: 'button', onclick: () => void this.copyReport(report) }, 'Copy report'));
-    this.els.warnings.append(details);
-  }
-
-  private async copyReport(report: string): Promise<void> {
-    try {
-      await navigator.clipboard.writeText(report);
-      toast(this.els.toasts, 'Compatibility report copied', 'success');
-    } catch {
-      toast(this.els.toasts, 'Could not copy report', 'error');
+    const statistics = doc.statistics;
+    const featureLabel = `${features.toLocaleString()} feature${features === 1 ? '' : 's'}`;
+    const coordinateLabel = statistics ? ` · ${statistics.coordinateCount.toLocaleString()} coordinates` : '';
+    this.els.warnings.append(el('div', { class: 'status' }, `${featureLabel}${coordinateLabel} · Source: ${fileName}`));
+    const active = this.activeDocument();
+    this.compatibility.renderDocument(doc, { title: active?.title ?? fileName, fileName });
+    if (statistics && statistics.featureCount > MAX_RENDERABLE_FEATURES) {
+      this.els.warnings.append(el('div', { class: 'status status-warning' }, `Large document: ${statistics.featureCount.toLocaleString()} features. Clustering and progressive safeguards are active.`));
+    }
+    if (statistics?.simplified) {
+      this.els.warnings.append(el('div', { class: 'status status-warning' }, 'Detailed lines and polygons were simplified for display; source data remains unchanged.'));
+    }
+    if (statistics && statistics.featureCount >= LARGE_POINT_THRESHOLD) {
+      const details = el('details', { class: 'large-document-status' });
+      const sourceMb = (statistics.sourceBytes / 1024 / 1024).toFixed(1);
+      const expandedMb = (statistics.expandedBytes / 1024 / 1024).toFixed(1);
+      details.append(
+        el('summary', {}, 'Large-document performance'),
+        el('dl', {},
+          el('dt', {}, 'Processing'), el('dd', {}, `${statistics.parseDurationMs.toLocaleString()} ms`),
+          el('dt', {}, 'Input'), el('dd', {}, `${sourceMb} MB (${expandedMb} MB expanded)`),
+          el('dt', {}, 'Geometry'), el('dd', {}, `${statistics.geometry.points.toLocaleString()} points · ${statistics.geometry.lines.toLocaleString()} lines · ${statistics.geometry.polygons.toLocaleString()} polygons`),
+          el('dt', {}, 'Display'), el('dd', {}, statistics.geometry.points > LARGE_POINT_THRESHOLD ? 'Clustering active · labels from zoom 9' : 'Standard rendering'),
+        ),
+      );
+      this.els.warnings.append(details);
     }
   }
+
+  private setLoadingMessage(message: string): void {
+    this.els.loadingMessage.textContent = message;
+  }
+
+  private applyLargeDocumentDefaults(doc: KmlDocument): void {
+    if ((doc.statistics?.geometry.points ?? 0) <= LARGE_POINT_THRESHOLD) return;
+    this.adapter.setClustering(true);
+    this.adapter.setLabelsVisible(false);
+    this.viewOptions.setClustering(true);
+    this.viewOptions.setLabels(false);
+  }
+
+  private async copyDiagnosticReport(report: string): Promise<void> {
+    try {
+      await navigator.clipboard.writeText(report);
+      toast(this.els.toasts, 'Diagnostic report copied', 'success');
+    } catch {
+      toast(this.els.toasts, 'Could not copy diagnostic report', 'error');
+    }
+  }
+
+  private async copyInspectorText(text: string, label: string): Promise<void> {
+    try {
+      await navigator.clipboard.writeText(text);
+      toast(this.els.toasts, `${label} copied`, 'success');
+    } catch {
+      toast(this.els.toasts, `Could not copy ${label.toLowerCase()}`, 'error');
+    }
+  }
+}
+
+function yieldMainThread(): Promise<void> {
+  return new Promise((resolve) => requestAnimationFrame(() => resolve()));
 }

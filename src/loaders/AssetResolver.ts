@@ -1,4 +1,5 @@
 import { normalizePath } from './unzipKmz.ts';
+import type { KmlDocument, ResolvedStyle } from '../model/types.ts';
 
 /**
  * Resolves KML hrefs to usable URLs and owns the lifecycle of every blob URL
@@ -52,6 +53,21 @@ export class AssetResolver {
       if (key.split('/').pop() === base) return bytes;
     }
     return undefined;
+  }
+}
+
+/** Resolve archive-relative hrefs after a worker transfers its parsed model. */
+export function resolveDocumentAssets(document: KmlDocument, resolver: AssetResolver): void {
+  const resolveStyle = (style: ResolvedStyle | undefined): void => {
+    if (style?.icon?.href) style.icon.href = resolver.resolve(style.icon.href);
+  };
+  for (const node of document.nodeIndex.values()) {
+    if (node.kind === 'placemark') {
+      resolveStyle(node.style);
+      resolveStyle(node.highlightStyle);
+    } else if (node.kind === 'groundOverlay' || node.kind === 'screenOverlay') {
+      node.iconHref = resolver.resolve(node.iconHref);
+    }
   }
 }
 

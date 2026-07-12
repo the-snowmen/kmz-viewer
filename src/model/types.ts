@@ -192,4 +192,23 @@ export interface KmlDocument {
   bounds?: BBox;
   /** Unsupported constructs encountered, aggregated by kind. */
   warnings: Warning[];
+  /** Load and geometry metrics used for large-document safeguards and UX. */
+  statistics?: DocumentStatistics;
+}
+
+export interface GeometryCounts {
+  points: number;
+  lines: number;
+  polygons: number;
+  overlays: number;
+}
+
+export interface DocumentStatistics {
+  featureCount: number;
+  coordinateCount: number;
+  geometry: GeometryCounts;
+  sourceBytes: number;
+  expandedBytes: number;
+  parseDurationMs: number;
+  simplified: boolean;
 }

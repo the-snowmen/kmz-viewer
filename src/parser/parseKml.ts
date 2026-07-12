@@ -2,6 +2,7 @@ import type { BBox, KmlDocument, KmlNode, Warning, WarningKind } from '../model/
 import type { HrefResolver } from './parseStyle.ts';
 import { newBounds, parseChildren, type ParseContext } from './parseFeature.ts';
 import { buildStyleTable } from './resolveStyles.ts';
+import { parseStreamingXml } from './streamingXml.ts';
 
 /** Href resolver used for plain .kml (no archive): pass hrefs through as-is. */
 export const identityResolver: HrefResolver = (href) => href;
@@ -17,8 +18,6 @@ export interface ParseOptions {
  * (possibly empty) with any unsupported constructs recorded in `warnings`.
  */
 export function parseKml(kml: string, options: ParseOptions = {}): KmlDocument {
-  const resolveHref = options.resolveHref ?? identityResolver;
-
   const dom = new DOMParser().parseFromString(kml, 'application/xml');
   const parserError = dom.querySelector('parsererror');
   if (parserError) {
@@ -30,6 +29,16 @@ export function parseKml(kml: string, options: ParseOptions = {}): KmlDocument {
     throw new Error('No <kml> root element found.');
   }
 
+  return parseKmlElement(kmlEl, options);
+}
+
+/** Worker-safe parser backed by a strict, namespace-aware SAX tokenizer. */
+export function parseKmlStreaming(kml: string, options: ParseOptions = {}): KmlDocument {
+  return parseKmlElement(parseStreamingXml(kml), options);
+}
+
+function parseKmlElement(kmlEl: Element, options: ParseOptions): KmlDocument {
+  const resolveHref = options.resolveHref ?? identityResolver;
   const styleTable = buildStyleTable(kmlEl, resolveHref);
 
   const warnings = new Map<WarningKind, Warning>();

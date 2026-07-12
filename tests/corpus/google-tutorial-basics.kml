@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kml xmlns="http://www.opengis.net/kml/2.2">
+  <Document id="tutorial">
+    <name>Google tutorial patterns</name>
+    <Style id="exampleStyle"><IconStyle><color>ff00aaff</color><scale>1.1</scale></IconStyle><LineStyle><color>ff0000ff</color><width>3</width></LineStyle><PolyStyle><color>6600ff00</color></PolyStyle></Style>
+    <Folder><name>Places</name>
+      <Placemark id="home"><name>Simple placemark</name><description><![CDATA[<b>Example</b> description]]></description><styleUrl>#exampleStyle</styleUrl><ExtendedData><Data name="category"><value>sample</value></Data></ExtendedData><Point><coordinates>-122.0822035425683,37.42228990140251,0</coordinates></Point></Placemark>
+      <Placemark id="route"><name>Absolute path</name><styleUrl>#exampleStyle</styleUrl><LineString><tessellate>1</tessellate><coordinates>-112.2550785337791,36.07954952145647,0 -112.2549277039738,36.08117083492122,0 -112.2552505069063,36.08260761307279,0</coordinates></LineString></Placemark>
+      <Placemark id="area"><name>Polygon</name><styleUrl>#exampleStyle</styleUrl><Polygon><outerBoundaryIs><LinearRing><coordinates>-122.1,37.4 -122.0,37.4 -122.0,37.5 -122.1,37.5 -122.1,37.4</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark>
+    </Folder>
+  </Document>
+</kml>

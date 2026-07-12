@@ -33,7 +33,12 @@ export class DocumentsPanel {
           const key = (event as KeyboardEvent).key;
           if (key === 'Enter' || key === ' ') this.cb.onActivate(document.id);
         },
-      }, visible, el('span', { class: 'document-icon', 'aria-hidden': 'true' }, '◇'), el('span', { class: 'document-name', title: document.fileName }, document.title));
+      }, visible,
+      el('span', { class: 'document-icon', 'aria-hidden': 'true' }, '◇'),
+      el('span', { class: 'document-copy' },
+        el('span', { class: 'document-name', title: document.title }, document.title),
+        el('span', { class: 'document-file', title: document.fileName }, document.fileName),
+      ));
       const actions = el('span', { class: 'document-actions' },
         action('Zoom to document', '⊙', () => this.cb.onZoom(document.id)),
         action('Close document', '×', () => this.cb.onClose(document.id)),

@@ -6,7 +6,7 @@
     <title>KMZ Viewer</title>
     <meta
       name="description"
-      content="Lightweight KMZ/KML viewer — a browser-based replacement for Google Earth Pro."
+      content="Private, local-first KML and KMZ viewer for exploring maps in the browser."
     />
   </head>
   <body>
@@ -28,26 +28,30 @@
         </div>
         <div id="document-panel" hidden>
           <section id="documents-panel"></section>
-          <section class="document-summary">
-            <div><span class="eyebrow">Current document</span><h2 id="document-title">Untitled</h2></div>
-            <div class="document-summary-actions"><button id="open-table" class="icon-button" type="button" aria-label="Open attribute table" title="Open attribute table">▦</button><button id="fit-all" class="icon-button" type="button" aria-label="Fit all visible documents" title="Fit all visible documents">⊙</button></div>
-          </section>
-          <div id="view-options"></div>
+          <section id="feature-inspector" hidden aria-label="Feature inspector"></section>
           <div id="tree-search"></div>
           <div id="layer-tree"></div>
           <div id="warnings"></div>
         </div>
-        <footer id="sidebar-footer">
-          <label class="settings-field"><span>Theme</span><select id="theme-select" aria-label="Theme"><option value="light">Light</option><option value="dark">Dark</option><option value="system">System</option></select></label>
-        </footer>
         <div id="sidebar-resizer" role="separator" aria-orientation="vertical" aria-label="Resize sidebar" tabindex="0"></div>
       </aside>
       <main id="map-shell">
         <header id="map-toolbar">
           <button id="sidebar-toggle" class="icon-button" type="button" aria-label="Toggle sidebar" aria-expanded="true">☰</button>
           <button id="toolbar-open" class="button button-primary button-compact" type="button">Open</button>
+          <button id="fit-all" class="button button-secondary button-compact toolbar-action" type="button" aria-label="Fit all visible documents" title="Fit all visible documents">Fit</button>
+          <button id="open-table" class="button button-secondary button-compact toolbar-action" type="button" aria-label="Toggle attribute table" title="Toggle attribute table" aria-pressed="false">Table</button>
+          <button id="issues-button" class="button button-secondary button-compact toolbar-action issues-button" type="button" disabled aria-label="Open issues, none reported" title="No document issues">Issues <span id="issues-count" class="toolbar-count" hidden>0</span></button>
           <div class="toolbar-spacer"></div>
-          <div id="baselayer-switcher"></div>
+          <label class="toolbar-field"><span>Base map</span><div id="baselayer-switcher"></div></label>
+          <details class="toolbar-menu">
+            <summary class="button button-secondary button-compact">Preferences</summary>
+            <div class="toolbar-popover">
+              <div id="view-options"></div>
+              <label class="settings-field"><span>Theme</span><select id="theme-select" aria-label="Theme"><option value="light">Light</option><option value="dark">Dark</option><option value="system">System</option></select></label>
+              <button id="about-button" class="preference-link" type="button">About &amp; compatibility <span aria-hidden="true">›</span></button>
+            </div>
+          </details>
         </header>
         <div id="basemap-banner" class="basemap-banner" hidden role="status">
           <div><strong>Basemap unavailable</strong><span id="basemap-message">The selected map could not be loaded.</span></div>
@@ -64,6 +68,8 @@
       </main>
     </div>
     <div id="open-dialog-root"></div>
+    <div id="compatibility-root"></div>
+    <div id="about-root"></div>
     <div id="toasts" aria-live="polite"></div>
     <script type="module" src="/src/main.ts"></script>
   </body>
