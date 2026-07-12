@@ -14,7 +14,20 @@ try {
   server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--host', '127.0.0.1', '--port', String(PORT)], { cwd: process.cwd(), stdio: ['ignore', 'pipe', 'pipe'] });
   await waitForServer(URL);
   const executablePath = process.env.BROWSER_PATH ?? (browserName === 'chromium' ? systemChromePath() : undefined);
-  browser = await browserType.launch({ headless: true, ...(executablePath && existsSync(executablePath) ? { executablePath } : {}) });
+  // Headless Firefox blocklists WebGL on GPU-less CI runners; force software
+  // WebGL so MapLibre can create a context (Chromium/WebKit already do this).
+  const firefoxWebglPrefs =
+    browserName === 'firefox'
+      ? {
+          firefoxUserPrefs: {
+            'webgl.force-enabled': true,
+            'webgl.disabled': false,
+            'gfx.webrender.all': true,
+            'gfx.webrender.software': true,
+          },
+        }
+      : {};
+  browser = await browserType.launch({ headless: true, ...firefoxWebglPrefs, ...(executablePath && existsSync(executablePath) ? { executablePath } : {}) });
 
   for (const viewport of [
     { name: 'desktop', width: 1440, height: 900 },
