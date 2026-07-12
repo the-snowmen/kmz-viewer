@@ -83,6 +83,15 @@ export class LayerTree {
     clear(this.container);
   }
 
+  select(nodeId: string): void {
+    const ref = this.rows.get(nodeId);
+    if (!ref) return;
+    for (const row of this.rows.values()) row.row.classList.remove('selected');
+    ref.row.classList.add('selected');
+    this.setFocused(nodeId, false);
+    ref.row.scrollIntoView({ block: 'nearest' });
+  }
+
   /** Filter rows by a case-insensitive name query; '' clears the filter. */
   filter(query: string): void {
     const q = query.trim().toLowerCase();

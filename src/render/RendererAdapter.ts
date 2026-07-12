@@ -8,9 +8,11 @@ export interface BaseLayerDef {
 }
 
 export interface FeatureClickEvent {
-  featureId: string;
+  featureIds: string[];
   lngLat: Position;
 }
+
+export interface FeaturePickerItem { featureId: string; documentTitle: string; name: string; geometryType: string; }
 
 export type BaseLayerStatus =
   | { state: 'loading'; layerId: string }
@@ -35,6 +37,7 @@ export interface RendererAdapter {
   setNodeVisible(nodeId: string, visible: boolean): void;
   /** Show/hide a single renderable feature by id. */
   setFeatureVisible(featureId: string, visible: boolean): void;
+  setSelectedFeature(featureId: string | null): void;
 
   flyToNode(nodeId: string): void;
   fitBounds(bbox: BBox): void;
@@ -53,6 +56,7 @@ export interface RendererAdapter {
 
   /** Show a popup at a coordinate with pre-sanitized HTML content. */
   showPopup(lngLat: Position, contentHtml: string): void;
+  showFeaturePicker(lngLat: Position, items: FeaturePickerItem[], onSelect: (featureId: string) => void): void;
 
   destroy(): void;
 }

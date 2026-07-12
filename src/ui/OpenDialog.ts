@@ -1,17 +1,19 @@
 import { clear, el } from './dom.ts';
 
 export interface OpenDialogCallbacks {
-  onFile: (file: File) => void;
-  onUrl: (url: string) => void;
-  onDemo: () => void;
-  nativeOpen?: () => void;
+  onFile: (file: File, mode: OpenMode) => void;
+  onUrl: (url: string, mode: OpenMode) => void;
+  onDemo: (mode: OpenMode) => void;
+  nativeOpen?: (mode: OpenMode) => void;
 }
+export type OpenMode = 'add' | 'replace';
 
 /** Unified local-file, remote URL, and bundled-demo intake surface. */
 export class OpenDialog {
   private readonly dialog: HTMLDialogElement;
   private readonly urlInput: HTMLInputElement;
   private readonly remoteNotice: HTMLElement;
+  private replaceActive!: HTMLInputElement;
 
   constructor(container: HTMLElement, private readonly cb: OpenDialogCallbacks) {
     this.dialog = el('dialog', { class: 'open-dialog', 'aria-labelledby': 'open-dialog-title' }) as HTMLDialogElement;
@@ -61,7 +63,7 @@ export class OpenDialog {
         const file = fileInput.files?.[0];
         if (file) {
           this.close();
-          this.cb.onFile(file);
+          this.cb.onFile(file, this.mode());
         }
         fileInput.value = '';
       },
@@ -79,7 +81,7 @@ export class OpenDialog {
       onclick: () => {
         if (this.cb.nativeOpen) {
           this.close();
-          this.cb.nativeOpen();
+          this.cb.nativeOpen(this.mode());
         } else {
           fileInput.click();
         }
@@ -90,7 +92,7 @@ export class OpenDialog {
       class: 'open-choice',
       onclick: () => {
         this.close();
-        this.cb.onDemo();
+        this.cb.onDemo(this.mode());
       },
     }, el('span', { class: 'open-choice-icon', 'aria-hidden': 'true' }, '◇'), el('span', {}, 'Explore the demo'), el('small', {}, 'Load a bundled field survey'));
     const urlButton = el('button', {
@@ -102,9 +104,11 @@ export class OpenDialog {
       if (event.key === 'Enter') this.submitUrl();
     });
 
+    this.replaceActive = el('input', { type: 'checkbox' }) as HTMLInputElement;
     this.dialog.append(
       el('div', { class: 'dialog-header' }, el('div', {}, el('h2', { id: 'open-dialog-title' }, 'Open map data'), el('p', {}, 'Files are processed locally in your browser.')), closeButton),
       el('div', { class: 'open-choice-grid' }, localButton, demoButton),
+      el('label', { class: 'replace-option' }, this.replaceActive, el('span', {}, 'Replace the active document')),
       fileInput,
       el('div', { class: 'dialog-divider' }, el('span', {}, 'or open from the web')),
       this.remoteNotice,
@@ -117,8 +121,10 @@ export class OpenDialog {
     const url = this.urlInput.value.trim();
     if (!url) return;
     this.close();
-    this.cb.onUrl(url);
+    this.cb.onUrl(url, this.mode());
   }
+
+  private mode(): OpenMode { return this.replaceActive.checked ? 'replace' : 'add'; }
 
   private wireGlobalDrag(): void {
     let depth = 0;
@@ -137,7 +143,7 @@ export class OpenDialog {
       depth = 0;
       document.body.classList.remove('dragging');
       const file = event.dataTransfer?.files?.[0];
-      if (file) this.cb.onFile(file);
+      if (file) this.cb.onFile(file, 'add');
     });
   }
 }

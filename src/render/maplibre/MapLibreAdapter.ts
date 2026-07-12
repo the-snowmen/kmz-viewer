@@ -3,6 +3,7 @@ import maplibregl, {
   Map as MlMap,
   NavigationControl,
   Popup as MlPopup,
+  GeoJSONSource,
   type ExpressionSpecification,
   type LngLatBoundsLike,
 } from 'maplibre-gl';
@@ -13,6 +14,7 @@ import type {
   BaseLayerStatus,
   BaseLayerDef,
   FeatureClickEvent,
+  FeaturePickerItem,
   RendererAdapter,
 } from '../RendererAdapter.ts';
 import { baseLayerDefs, baseStyle, DEFAULT_BASE_LAYER_ID } from './baseLayers.ts';
@@ -21,7 +23,7 @@ import { overlayCorners } from './groundOverlay.ts';
 import { IconManager } from './icons.ts';
 
 const SRC = { points: 'kv-points', lines: 'kv-lines', polygons: 'kv-polygons' } as const;
-const INTERACTIVE_LAYERS = ['kv-points', 'kv-lines', 'kv-polygons-fill'];
+const INTERACTIVE_LAYERS = ['kv-clusters', 'kv-points', 'kv-lines', 'kv-polygons-fill'];
 const HOVER_SOURCES: Record<string, string> = {
   'kv-points': SRC.points,
   'kv-lines': SRC.lines,
@@ -58,6 +60,7 @@ export class MapLibreAdapter implements RendererAdapter {
   private labelsVisible = true;
   private clustered = false;
   private hovered: { source: string; id: string } | null = null;
+  private selectedFeatureId: string | null = null;
 
   async init(container: HTMLElement, opts: { initialBaseLayerId: string }): Promise<void> {
     this.currentBaseId = opts.initialBaseLayerId;
@@ -169,6 +172,12 @@ export class MapLibreAdapter implements RendererAdapter {
     this.scheduleApply();
   }
 
+  setSelectedFeature(featureId: string | null): void {
+    if (this.selectedFeatureId) this.setSelectionState(this.selectedFeatureId, false);
+    this.selectedFeatureId = featureId;
+    if (featureId) this.setSelectionState(featureId, true);
+  }
+
   flyToNode(nodeId: string): void {
     const bbox = this.nodeBounds.get(nodeId);
     if (!bbox) return;
@@ -256,6 +265,35 @@ export class MapLibreAdapter implements RendererAdapter {
       .addTo(this.map);
   }
 
+  showFeaturePicker(lngLat: Position, items: FeaturePickerItem[], onSelect: (featureId: string) => void): void {
+    this.popup?.remove();
+    const root = document.createElement('section');
+    root.className = 'feature-picker';
+    const heading = document.createElement('strong');
+    heading.textContent = `${items.length} features here`;
+    root.append(heading);
+    let currentDocument = '';
+    for (const item of items) {
+      if (item.documentTitle !== currentDocument) {
+        currentDocument = item.documentTitle;
+        const group = document.createElement('div');
+        group.className = 'feature-picker-group';
+        group.textContent = currentDocument;
+        root.append(group);
+      }
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'feature-picker-item';
+      button.textContent = `${item.name || '(unnamed)'} · ${item.geometryType}`;
+      button.addEventListener('click', () => onSelect(item.featureId));
+      root.append(button);
+    }
+    this.popup = new MlPopup({ maxWidth: '360px', closeButton: true })
+      .setLngLat([lngLat[0], lngLat[1]])
+      .setDOMContent(root)
+      .addTo(this.map);
+  }
+
   destroy(): void {
     this.resetBaseErrors();
     this.popup?.remove();
@@ -326,12 +364,19 @@ export class MapLibreAdapter implements RendererAdapter {
 
   private handleClick(e: maplibregl.MapMouseEvent): void {
     if (!this.clickCb) return;
-    const features = this.map.queryRenderedFeatures(e.point, { layers: INTERACTIVE_LAYERS });
-    const hit = features[0];
-    if (!hit) return;
-    const featureId = hit.properties?.featureId as string | undefined;
-    if (!featureId) return;
-    this.clickCb({ featureId, lngLat: [e.lngLat.lng, e.lngLat.lat] });
+    const layers = INTERACTIVE_LAYERS.filter((layer) => this.map.getLayer(layer));
+    const features = this.map.queryRenderedFeatures(e.point, { layers });
+    const cluster = features.find((feature) => feature.properties?.cluster_id != null);
+    if (cluster) {
+      const clusterId = Number(cluster.properties?.cluster_id);
+      const coordinates = (cluster.geometry as GeoJSON.Point).coordinates as [number, number];
+      const source = this.map.getSource(SRC.points) as GeoJSONSource;
+      void source.getClusterExpansionZoom(clusterId).then((zoom) => this.map.easeTo({ center: coordinates, zoom }));
+      return;
+    }
+    const featureIds = [...new Set(features.map((feature) => feature.properties?.featureId as string | undefined).filter((id): id is string => Boolean(id)))];
+    if (featureIds.length === 0) return;
+    this.clickCb({ featureIds, lngLat: [e.lngLat.lng, e.lngLat.lat] });
   }
 
   private handleHover(layer: string, e: maplibregl.MapLayerMouseEvent): void {
@@ -350,6 +395,17 @@ export class MapLibreAdapter implements RendererAdapter {
     if (!this.hovered) return;
     this.map.setFeatureState(this.hovered, { hover: false });
     this.hovered = null;
+  }
+
+  private setSelectionState(featureId: string, selected: boolean): void {
+    if (!this.geojson || this.clustered) return;
+    const sources: string[] = [];
+    if (this.geojson.points.features.some((feature) => feature.properties.featureId === featureId)) sources.push(SRC.points);
+    if (this.geojson.lines.features.some((feature) => feature.properties.featureId === featureId)) sources.push(SRC.lines);
+    if (this.geojson.polygons.features.some((feature) => feature.properties.featureId === featureId)) sources.push(SRC.polygons);
+    for (const source of sources) {
+      if (this.map.getSource(source)) this.map.setFeatureState({ source, id: featureId }, { selected });
+    }
   }
 
   private addDocumentLayers(): void {
@@ -592,5 +648,5 @@ function hoverCase(
   normal: ExpressionSpecification | number,
   hoverValue: ExpressionSpecification | number,
 ): ExpressionSpecification {
-  return ['case', ['boolean', ['feature-state', 'hover'], false], hoverValue, normal];
+  return ['case', ['any', ['boolean', ['feature-state', 'hover'], false], ['boolean', ['feature-state', 'selected'], false]], hoverValue, normal];
 }

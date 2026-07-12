@@ -1,12 +1,14 @@
 import type { LoadResult } from '../loaders/FileLoader.ts';
 import { loadBytes, loadFile, loadUrl } from '../loaders/FileLoader.ts';
-import type { AssetResolver } from '../loaders/AssetResolver.ts';
 import type { KmlDocument } from '../model/types.ts';
 import { MapLibreAdapter } from '../render/maplibre/MapLibreAdapter.ts';
 import type { BaseLayerStatus, RendererAdapter } from '../render/RendererAdapter.ts';
 import { BaseLayerSwitcher } from '../ui/BaseLayerSwitcher.ts';
 import { clear, el } from '../ui/dom.ts';
 import { OpenDialog } from '../ui/OpenDialog.ts';
+import type { OpenMode } from '../ui/OpenDialog.ts';
+import { DocumentsPanel } from '../ui/DocumentsPanel.ts';
+import { AttributeTable } from '../ui/AttributeTable.ts';
 import { LayerTree } from '../ui/LayerTree.ts';
 import { Legend } from '../ui/Legend.ts';
 import { buildPopupHtml } from '../ui/Popup.ts';
@@ -20,6 +22,7 @@ import {
   openNativeFile,
 } from '../platform/index.ts';
 import { clampSidebarWidth, loadPrefs, savePrefs, type Prefs, type ThemePreference } from './prefs.ts';
+import { combineDocuments, documentIdForFeature, namespaceDocument, type OpenDocument } from './documents.ts';
 
 export interface AppElements {
   map: HTMLElement;
@@ -36,6 +39,7 @@ export interface AppElements {
   sidebarEmpty: HTMLElement;
   emptyError: HTMLElement;
   documentPanel: HTMLElement;
+  documentsPanel: HTMLElement;
   documentTitle: HTMLElement;
   sidebarToggle: HTMLButtonElement;
   sidebarClose: HTMLButtonElement;
@@ -43,6 +47,8 @@ export interface AppElements {
   openButtons: HTMLElement[];
   demoButton: HTMLElement;
   fitAllButton: HTMLElement;
+  openTableButton: HTMLElement;
+  attributeTable: HTMLElement;
   themeSelect: HTMLSelectElement;
   basemapBanner: HTMLElement;
   basemapMessage: HTMLElement;
@@ -59,9 +65,14 @@ export class App {
   private tree!: LayerTree;
   private legends!: Legend;
   private openDialog!: OpenDialog;
+  private documentsPanel!: DocumentsPanel;
+  private attributeTable!: AttributeTable;
   private baseSwitcher!: BaseLayerSwitcher;
-  private currentDoc: KmlDocument | null = null;
-  private currentResolver: AssetResolver | null = null;
+  private readonly documents: OpenDocument[] = [];
+  private activeDocumentId: string | null = null;
+  private combinedDocument: KmlDocument | null = null;
+  private tableOpen = false;
+  private documentSequence = 0;
   private readonly prefs: Prefs = loadPrefs();
   private loadSequence = 0;
   private activeDownload: AbortController | null = null;
@@ -79,17 +90,30 @@ export class App {
         this.adapter.setNodeVisible(nodeId, visible);
         this.legends.setNodeVisible(nodeId, visible);
       },
-      onFlyTo: (nodeId) => this.adapter.flyToNode(nodeId),
+      onFlyTo: (nodeId) => {
+        this.adapter.flyToNode(nodeId);
+        this.selectFeature(nodeId, false);
+      },
     });
     this.legends = new Legend(this.els.mapLegends);
+    this.documentsPanel = new DocumentsPanel(this.els.documentsPanel, {
+      onActivate: (id) => this.activateDocument(id),
+      onVisibility: (id, visible) => void this.setDocumentVisible(id, visible),
+      onZoom: (id) => this.zoomDocument(id),
+      onClose: (id) => void this.closeDocument(id),
+    });
+    this.attributeTable = new AttributeTable(this.els.attributeTable, {
+      onSelect: (featureId) => this.selectFeature(featureId, true),
+      onClose: () => this.setTableOpen(false),
+    });
     this.openDialog = new OpenDialog(this.els.openDialogRoot, {
-      onFile: (file) => void this.load(() => loadFile(file)),
-      onUrl: (url) => void this.loadRemote(url),
-      onDemo: () => void this.loadDemo(),
-      nativeOpen: isTauri() ? () => void this.loadMaybe(() => openNativeFile()) : undefined,
+      onFile: (file, mode) => void this.load(() => loadFile(file), mode),
+      onUrl: (url, mode) => void this.loadRemote(url, mode),
+      onDemo: (mode) => void this.loadDemo(mode),
+      nativeOpen: isTauri() ? (mode) => void this.loadMaybe(() => openNativeFile(), mode) : undefined,
     });
     for (const button of this.els.openButtons) button.addEventListener('click', () => this.openDialog.open());
-    this.els.demoButton.addEventListener('click', () => void this.loadDemo());
+    this.els.demoButton.addEventListener('click', () => void this.loadDemo('add'));
     this.setState('empty');
 
     this.adapter.onBaseLayerStatus((status) => this.renderBaseStatus(status));
@@ -115,8 +139,16 @@ export class App {
     }, { labels: this.prefs.labels, cluster: this.prefs.cluster });
 
     this.adapter.onFeatureClick((event) => {
-      const node = this.currentDoc?.nodeIndex.get(event.featureId);
-      if (node?.kind === 'placemark') this.adapter.showPopup(event.lngLat, buildPopupHtml(node));
+      const hits = event.featureIds.flatMap((featureId) => {
+        const document = this.documentForFeature(featureId);
+        const node = this.combinedDocument?.nodeIndex.get(featureId);
+        return document && node?.kind === 'placemark' ? [{ featureId, documentTitle: document.title, name: node.name ?? '', geometryType: node.geometry.type }] : [];
+      });
+      if (hits.length === 1) this.openFeature(hits[0]!.featureId, event.lngLat);
+      else if (hits.length > 1) {
+        const activeFirst = hits.sort((a, b) => Number(documentIdForFeature(b.featureId) === this.activeDocumentId) - Number(documentIdForFeature(a.featureId) === this.activeDocumentId));
+        this.adapter.showFeaturePicker(event.lngLat, activeFirst, (featureId) => this.openFeature(featureId, event.lngLat));
+      }
     });
 
     const src = new URLSearchParams(location.search).get('src');
@@ -131,8 +163,9 @@ export class App {
     this.els.sidebarToggle.addEventListener('click', () => this.setSidebarCollapsed(!document.body.classList.contains('sidebar-collapsed')));
     this.els.sidebarClose.addEventListener('click', () => this.setSidebarCollapsed(true));
     this.els.fitAllButton.addEventListener('click', () => {
-      if (this.currentDoc?.bounds) this.adapter.fitBounds(this.currentDoc.bounds);
+      if (this.combinedDocument?.bounds) this.adapter.fitBounds(this.combinedDocument.bounds);
     });
+    this.els.openTableButton.addEventListener('click', () => this.setTableOpen(true));
     this.els.themeSelect.value = this.prefs.theme;
     this.els.themeSelect.addEventListener('change', () => {
       const theme = this.els.themeSelect.value as ThemePreference;
@@ -195,7 +228,7 @@ export class App {
   }
 
   private setState(state: AppState): void {
-    const hasDocument = state === 'loaded' || (state === 'loading' && this.currentDoc !== null);
+    const hasDocument = this.documents.length > 0;
     this.els.sidebarEmpty.hidden = hasDocument;
     this.els.documentPanel.hidden = !hasDocument;
     this.setOverlay(state === 'loading');
@@ -203,16 +236,16 @@ export class App {
     if (state !== 'error') this.els.emptyError.hidden = true;
   }
 
-  private async loadDemo(): Promise<void> {
+  private async loadDemo(mode: OpenMode): Promise<void> {
     const url = new URL('demo.kml', document.baseURI).href;
     await this.load(async () => {
       const response = await fetch(url);
       if (!response.ok) throw new Error('The bundled demo could not be loaded.');
       return loadBytes(new Uint8Array(await response.arrayBuffer()), 'demo.kml');
-    });
+    }, mode);
   }
 
-  private async loadRemote(url: string): Promise<void> {
+  private async loadRemote(url: string, mode: OpenMode): Promise<void> {
     this.activeDownload?.abort();
     const controller = new AbortController();
     this.activeDownload = controller;
@@ -224,22 +257,22 @@ export class App {
           ? `Downloading ${mb} of ${(total / 1024 / 1024).toFixed(1)} MB…`
           : `Downloading ${mb} MB…`;
       },
-    }));
+    }), mode);
     if (this.activeDownload === controller) this.activeDownload = null;
   }
 
   private async wireNativeFileOpen(): Promise<void> {
-    await onOpenFilePath((path) => void this.load(() => loadNativePath(path)));
+    await onOpenFilePath((path) => void this.load(() => loadNativePath(path), 'add'));
     const initial = await initialOpenPath();
-    if (initial) void this.load(() => loadNativePath(initial));
+    if (initial) void this.load(() => loadNativePath(initial), 'add');
   }
 
-  private async loadMaybe(loader: () => Promise<LoadResult | null>): Promise<void> {
+  private async loadMaybe(loader: () => Promise<LoadResult | null>, mode: OpenMode): Promise<void> {
     await this.load(async () => {
       const result = await loader();
       if (!result) throw new CancelledError();
       return result;
-    });
+    }, mode);
   }
 
   private buildTreeSearch(): void {
@@ -263,7 +296,7 @@ export class App {
     if (!visible) this.els.loadingMessage.textContent = 'Loading map data…';
   }
 
-  private async load(loader: () => Promise<LoadResult>): Promise<void> {
+  private async load(loader: () => Promise<LoadResult>, mode: OpenMode): Promise<void> {
     const sequence = ++this.loadSequence;
     this.setState('loading');
     this.els.loadingMessage.textContent = 'Loading map data…';
@@ -273,23 +306,35 @@ export class App {
         result.resolver.dispose();
         return;
       }
-      this.currentResolver?.dispose();
-      this.currentResolver = result.resolver;
-      this.currentDoc = result.document;
-      await this.adapter.loadDocument(result.document);
+      const id = `doc-${++this.documentSequence}`;
+      const namespaced = namespaceDocument(result.document, id);
+      const entry: OpenDocument = {
+        id,
+        fileName: result.fileName,
+        title: namespaced.roots[0]?.name || result.fileName,
+        document: namespaced,
+        resolver: result.resolver,
+        visible: true,
+      };
+      if (mode === 'replace' && this.activeDocumentId) {
+        const index = this.documents.findIndex((document) => document.id === this.activeDocumentId);
+        if (index >= 0) {
+          this.documents[index]!.resolver.dispose();
+          this.documents.splice(index, 1, entry);
+        } else this.documents.push(entry);
+      } else this.documents.push(entry);
+      this.activeDocumentId = id;
+      await this.renderCombined();
       if (sequence !== this.loadSequence) return;
-      this.tree.render(result.document);
-      this.legends.render(result.document);
-      if (result.document.bounds) this.adapter.fitBounds(result.document.bounds);
-      this.els.documentTitle.textContent = result.document.roots[0]?.name || result.fileName;
-      this.renderWarnings(result.document, result.fileName);
+      this.renderActiveDocument();
+      if (entry.document.bounds) this.adapter.fitBounds(entry.document.bounds);
       this.setState('loaded');
       toast(this.els.toasts, `Loaded ${result.fileName}`, 'success');
     } catch (error) {
       if (error instanceof CancelledError || (error as Error).name === 'AbortError') return;
       const message = (error as Error).message;
-      this.setState(this.currentDoc ? 'loaded' : 'error');
-      if (!this.currentDoc) {
+      this.setState(this.documents.length ? 'loaded' : 'error');
+      if (this.documents.length === 0) {
         this.els.emptyError.textContent = message;
         this.els.emptyError.hidden = false;
       }
@@ -298,6 +343,95 @@ export class App {
     } finally {
       if (sequence === this.loadSequence) this.setOverlay(false);
     }
+  }
+
+  private async renderCombined(): Promise<void> {
+    this.combinedDocument = combineDocuments(this.documents);
+    await this.adapter.loadDocument(this.combinedDocument);
+    this.adapter.setSelectedFeature(null);
+    this.documentsPanel.render(this.documents, this.activeDocumentId);
+  }
+
+  private renderActiveDocument(): void {
+    const active = this.activeDocument();
+    if (!active) {
+      this.tree.clear();
+      this.legends.clear();
+      this.attributeTable.clear();
+      this.setState('empty');
+      return;
+    }
+    this.els.documentTitle.textContent = active.title;
+    this.tree.render(active.document);
+    if (active.visible) this.legends.render(active.document); else this.legends.clear();
+    this.renderWarnings(active.document, active.fileName);
+    this.documentsPanel.render(this.documents, this.activeDocumentId);
+    if (this.tableOpen) this.attributeTable.render(active.document, active.title);
+  }
+
+  private activateDocument(id: string): void {
+    if (id === this.activeDocumentId) return;
+    this.activeDocumentId = id;
+    this.renderActiveDocument();
+  }
+
+  private async setDocumentVisible(id: string, visible: boolean): Promise<void> {
+    const document = this.documents.find((entry) => entry.id === id);
+    if (!document) return;
+    document.visible = visible;
+    await this.renderCombined();
+    this.renderActiveDocument();
+  }
+
+  private zoomDocument(id: string): void {
+    const document = this.documents.find((entry) => entry.id === id);
+    if (document?.document.bounds) this.adapter.fitBounds(document.document.bounds);
+  }
+
+  private async closeDocument(id: string): Promise<void> {
+    const index = this.documents.findIndex((entry) => entry.id === id);
+    if (index < 0) return;
+    this.documents[index]!.resolver.dispose();
+    this.documents.splice(index, 1);
+    if (this.activeDocumentId === id) {
+      this.activeDocumentId = this.documents[index]?.id ?? this.documents[index - 1]?.id ?? null;
+    }
+    await this.renderCombined();
+    this.renderActiveDocument();
+    this.setState(this.documents.length ? 'loaded' : 'empty');
+  }
+
+  private setTableOpen(open: boolean): void {
+    this.tableOpen = open;
+    if (!open) this.attributeTable.clear();
+    else {
+      const active = this.activeDocument();
+      if (active) this.attributeTable.render(active.document, active.title);
+    }
+  }
+
+  private selectFeature(featureId: string, flyTo: boolean): void {
+    const documentId = documentIdForFeature(featureId);
+    if (documentId && documentId !== this.activeDocumentId) this.activateDocument(documentId);
+    this.tree.select(featureId);
+    this.attributeTable.select(featureId);
+    this.adapter.setSelectedFeature(featureId);
+    if (flyTo) this.adapter.flyToNode(featureId);
+  }
+
+  private openFeature(featureId: string, lngLat: import('../model/types.ts').Position): void {
+    this.selectFeature(featureId, false);
+    const node = this.combinedDocument?.nodeIndex.get(featureId);
+    if (node?.kind === 'placemark') this.adapter.showPopup(lngLat, buildPopupHtml(node));
+  }
+
+  private activeDocument(): OpenDocument | undefined {
+    return this.documents.find((entry) => entry.id === this.activeDocumentId);
+  }
+
+  private documentForFeature(featureId: string): OpenDocument | undefined {
+    const id = documentIdForFeature(featureId);
+    return this.documents.find((entry) => entry.id === id);
   }
 
   private setStatus(message: string, isError = false): void {
