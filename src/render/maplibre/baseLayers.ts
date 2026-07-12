@@ -57,7 +57,8 @@ export const DEFAULT_BASE_LAYER_ID = 'esri-satellite';
 
 // Keyless public glyph server (no API token) used for placemark labels and
 // cluster counts. If unreachable (offline) icons still render; only text is
-// dropped. The symbol layers reference the "Open Sans" / "Noto" font stacks.
+// dropped. The symbol layers reference the single "Open Sans Regular" font this
+// server hosts; a combined multi-font stack returns HTML and fails to parse.
 const GLYPHS_URL = 'https://fonts.openmaptiles.org/{fontstack}/{range}.pbf';
 
 export function baseLayerDefs(): BaseLayerDef[] {

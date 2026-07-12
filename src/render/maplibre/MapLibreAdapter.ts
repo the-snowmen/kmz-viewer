@@ -26,8 +26,10 @@ import { LARGE_POINT_THRESHOLD } from '../../model/statistics.ts';
 const CLUSTER_MAX_ZOOM = 14;
 const CLUSTER_RADIUS = 50;
 const POINT_SOURCE_BATCH_SIZE = 10_000;
-// Font stack available on the openmaptiles glyph server (see baseLayers.ts).
-const FONT_STACK = ['Open Sans Regular', 'Noto Sans Regular'];
+// Single font available on the openmaptiles glyph server (see baseLayers.ts).
+// A multi-font stack is requested comma-joined and that server returns an HTML
+// page for unknown combined stacks, which MapLibre fails to parse as glyph PBF.
+const FONT_STACK = ['Open Sans Regular'];
 
 interface RenderGroup {
   key: string;

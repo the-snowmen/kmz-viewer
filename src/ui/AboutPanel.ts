@@ -1,4 +1,5 @@
 import { clear, el } from './dom.ts';
+import { APP_VERSION, RELEASE_NOTES } from '../app/release.ts';
 
 export const COMPATIBILITY_ISSUE_URL = 'https://github.com/the-snowmen/kmz-viewer/issues/new?template=kml-compatibility.yml';
 
@@ -27,7 +28,7 @@ export class AboutPanel {
     clear(this.dialog);
     this.dialog.append(
       el('header', { class: 'dialog-header' },
-        el('div', {}, el('span', { class: 'release-badge' }, 'Viewer beta'), el('h2', { id: 'about-title' }, 'About KMZ Viewer'), el('p', {}, 'A private, local-first viewer for inspecting KML and KMZ files.')),
+        el('div', {}, el('span', { class: 'release-badge' }, 'Viewer beta'), el('h2', { id: 'about-title' }, 'About KMZ Viewer'), el('p', {}, `Version ${APP_VERSION} · A private, local-first viewer for inspecting KML and KMZ files.`)),
         el('button', { type: 'button', class: 'icon-button', 'aria-label': 'Close about', onclick: () => this.close() }, '×'),
       ),
       el('div', { class: 'about-content' },
@@ -44,6 +45,7 @@ export class AboutPanel {
           'NetworkLink fetching, PhotoOverlay, gx:Track, or Region LOD',
           'Analytical GIS queries, joins, or spatial processing',
         ], 'unsupported'),
+        changelog(),
         el('p', { class: 'privacy-callout' }, 'Files are processed in your browser and are not uploaded by this app.'),
       ),
       el('footer', { class: 'about-actions' },
@@ -52,6 +54,19 @@ export class AboutPanel {
       ),
     );
   }
+}
+
+function changelog(): HTMLElement {
+  return el('details', { class: 'in-app-changelog' },
+    el('summary', {}, 'What’s new'),
+    el('div', { class: 'changelog-content' }, ...RELEASE_NOTES.map((release) =>
+      el('section', {},
+        el('div', { class: 'changelog-heading' }, el('strong', {}, `Version ${release.version}`), el('time', { datetime: release.date }, release.date)),
+        el('h3', {}, release.title),
+        el('ul', {}, ...release.changes.map((change) => el('li', {}, change))),
+      ),
+    )),
+  );
 }
 
 function capabilityList(title: string, items: string[], kind: string): HTMLElement {

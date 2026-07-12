@@ -2,7 +2,7 @@
 name = "kmz-viewer"
 version = "0.1.0"
 description = "Lightweight KMZ/KML viewer"
-authors = ["Mike Debao Haung"]
+authors = ["Mike Debao Huang"]
 license = "MIT"
 edition = "2021"
 rust-version = "1.77"

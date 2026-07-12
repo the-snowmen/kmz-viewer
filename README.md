@@ -92,6 +92,8 @@ The manual Windows performance workflow runs the 100,000-point browser gate on a
 
 The in-app **Preferences → About & compatibility** panel lists supported and intentionally unsupported capabilities. When a document produces warnings, the **Issues** button provides a privacy-safe diagnostic report without coordinates or ExtendedData values.
 
+The current version and user-facing release notes are available in **Preferences → About & compatibility → What’s new** and in [CHANGELOG.md](CHANGELOG.md).
+
 [Report a KML/KMZ compatibility issue](https://github.com/the-snowmen/kmz-viewer/issues/new?template=kml-compatibility.yml). Do not upload private source files; attach only a minimal redacted sample when necessary.
 
 ## Known limitations vs Google Earth
@@ -109,4 +111,4 @@ These are the reason the data layer is kept engine-agnostic: a Cesium backend ca
 
 ## License
 
-MIT © Mike Debao Haung
+MIT © Mike Debao Huang

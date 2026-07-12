@@ -1,6 +1,7 @@
 import 'maplibre-gl/dist/maplibre-gl.css';
 import './styles/app.css';
 import { App } from './app/App.ts';
+import { toast } from './ui/Toast.ts';
 
 function required(id: string): HTMLElement {
   const el = document.getElementById(id);
@@ -51,3 +52,17 @@ const app = new App({
 });
 
 void app.start();
+
+// Last-resort handler so an uncaught error outside the load path surfaces to the
+// user instead of failing silently. Throttled so an error loop can't flood.
+const toastsContainer = required('toasts');
+let lastErrorToast = 0;
+function reportUncaught(detail: unknown): void {
+  console.error('Uncaught error:', detail);
+  const now = Date.now();
+  if (now - lastErrorToast < 5000) return;
+  lastErrorToast = now;
+  toast(toastsContainer, 'Something went wrong. Check the browser console for details.', 'error');
+}
+window.addEventListener('error', (event) => reportUncaught(event.error ?? event.message));
+window.addEventListener('unhandledrejection', (event) => reportUncaught(event.reason));

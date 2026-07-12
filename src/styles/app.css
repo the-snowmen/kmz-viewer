@@ -241,6 +241,14 @@ body.sidebar-collapsed #sidebar { margin-left: calc(-1 * var(--sidebar-width)); 
 .capability-supported h3 { color: var(--accent); }
 .capability-unsupported h3 { color: var(--warning); }
 .privacy-callout { margin: 15px 0 0; padding: 10px 12px; border-radius: 9px; color: var(--accent); background: var(--accent-soft); font-size: 11px; }
+.in-app-changelog { margin-top: 12px; border: 1px solid var(--border); border-radius: 11px; background: var(--surface); }
+.in-app-changelog > summary { padding: 12px 15px; cursor: pointer; color: var(--fg); font-size: 12px; font-weight: 700; }
+.in-app-changelog[open] > summary { border-bottom: 1px solid var(--border); }
+.changelog-content { padding: 13px 15px; }
+.changelog-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 11px; }
+.changelog-heading time { color: var(--fg-muted); font-size: 10px; }
+.changelog-content h3 { margin: 7px 0; font-size: 12px; }
+.changelog-content ul { margin: 0; padding-left: 18px; color: var(--fg-muted); font-size: 11px; line-height: 1.55; }
 .about-actions { display: flex; justify-content: flex-end; gap: 9px; padding: 12px 20px; border-top: 1px solid var(--border); background: var(--surface-subtle); }
 
 #map-legends { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
