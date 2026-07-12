@@ -26,6 +26,6 @@ describe('representative KML compatibility corpus', () => {
 
   it('keeps useful data while reporting unsupported Google Earth constructs', () => {
     const document = parseKmlStreaming(corpus('unsupported-earth-features.kml'));
-    expect(document.warnings.map((warning) => warning.kind)).toEqual(expect.arrayContaining(['NetworkLink', 'Model', 'Track', 'PhotoOverlay']));
+    expect(document.warnings.map((warning) => warning.kind)).toEqual(expect.arrayContaining(['NetworkLink', 'Model', 'Track', 'PhotoOverlay', 'Tour', 'TimePrimitive']));
   });
 });

@@ -88,12 +88,18 @@ function parseFeature(el: Element, ctx: ParseContext): KmlNode | null {
     case 'PhotoOverlay':
       warn(ctx, 'PhotoOverlay', 'PhotoOverlay is not supported.');
       return null;
+    case 'Tour':
+      warn(ctx, 'Tour', 'gx:Tour playback is not supported.');
+      return null;
     default:
       return null;
   }
 }
 
 function readBase(el: Element, ctx: ParseContext, prefix: string) {
+  if (childElement(el, 'TimeStamp') || childElement(el, 'TimeSpan')) {
+    warn(ctx, 'TimePrimitive', 'TimeStamp/TimeSpan and animated time playback are not supported.');
+  }
   return {
     id: genId(ctx, el, prefix),
     name: childText(el, 'name'),

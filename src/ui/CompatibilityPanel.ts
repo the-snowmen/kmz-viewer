@@ -30,7 +30,7 @@ export class CompatibilityPanel {
   renderDocument(document: KmlDocument, source: { title: string; fileName: string }): void {
     const issues = document.warnings.map(toDisplayIssue);
     if (document.statistics?.simplified) {
-      issues.push({ category: 'Rendering fallback', title: 'Display geometry simplified', message: 'Detailed lines or polygons were simplified for responsive display. Source data was not changed.', action: 'Exported and source coordinates remain complete.', count: 1 });
+      issues.push({ category: 'Rendering fallback', title: 'Display geometry simplified', message: 'Detailed lines or polygons were simplified for responsive display. Source data was not changed.', action: 'The underlying source coordinates remain complete.', count: 1 });
     }
     this.report = documentReport(document, source, issues);
     this.render(`Issues for ${source.title}`, source.fileName, issues, document.statistics);

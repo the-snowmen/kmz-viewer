@@ -98,7 +98,7 @@ The current version and user-facing release notes are available in **Preferences
 
 ## Known limitations vs Google Earth
 
-Because the current backend is a 2D map, some Google Earth features are intentionally out of scope (and surfaced in-app as "unsupported feature" warnings rather than silently dropped):
+Because the current backend is a 2D map, some Google Earth features are intentionally out of scope. Most are surfaced in-app as "unsupported feature" warnings rather than silently dropped (the current exception is `<Region>` level-of-detail):
 
 - **No 3D:** no `<Model>` (COLLADA) rendering, terrain elevation, or altitude/extrusion.
 - **No tours or temporal filtering:** `gx:Tour`, `TimeStamp`, `TimeSpan`, and animated time playback are not supported.
