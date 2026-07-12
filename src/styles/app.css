@@ -225,6 +225,8 @@ body.sidebar-collapsed #sidebar { margin-left: calc(-1 * var(--sidebar-width)); 
 .feature-picker-group { margin-top: 7px; padding: 4px 6px; color: #60707c; background: #eef2f4; font-size: 10px; font-weight: 750; text-transform: uppercase; }
 .feature-picker-item { width: 100%; padding: 7px 6px; border: 0; border-bottom: 1px solid #e3e8eb; color: #172027; background: white; cursor: pointer; text-align: left; }
 .feature-picker-item:hover { background: #edf6f3; }
+.kv-dom-point { width: 16px; height: 16px; padding: 0; border: 2px solid #fff; border-radius: 50%; box-shadow: 0 1px 4px rgba(0,0,0,.45); cursor: pointer; }
+.kv-dom-point:hover, .kv-dom-point:focus-visible { width: 20px; height: 20px; }
 
 body.dragging::after { content: "Drop KML or KMZ to open"; position: fixed; inset: 10px; z-index: 2000; display: grid; place-items: center; border: 3px dashed var(--accent); border-radius: 16px; color: white; background: rgba(14, 43, 35, .84); font-size: 20px; font-weight: 700; pointer-events: none; }
 #toasts { position: fixed; left: 50%; bottom: 18px; z-index: 2100; display: flex; flex-direction: column; align-items: center; gap: 8px; transform: translateX(-50%); pointer-events: none; }

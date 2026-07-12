@@ -23,9 +23,10 @@ import { overlayCorners } from './groundOverlay.ts';
 import { IconManager } from './icons.ts';
 
 const SRC = { points: 'kv-points', lines: 'kv-lines', polygons: 'kv-polygons' } as const;
-const INTERACTIVE_LAYERS = ['kv-clusters', 'kv-points', 'kv-lines', 'kv-polygons-fill'];
+const INTERACTIVE_LAYERS = ['kv-clusters', 'kv-points', 'kv-point-circles', 'kv-lines', 'kv-polygons-fill'];
 const HOVER_SOURCES: Record<string, string> = {
   'kv-points': SRC.points,
+  'kv-point-circles': SRC.points,
   'kv-lines': SRC.lines,
   'kv-polygons-fill': SRC.polygons,
 };
@@ -55,6 +56,7 @@ export class MapLibreAdapter implements RendererAdapter {
 
   private clickCb: ((e: FeatureClickEvent) => void) | null = null;
   private popup: MlPopup | null = null;
+  private readonly pointMarkers = new Map<string, maplibregl.Marker>();
 
   private icons!: IconManager;
   private labelsVisible = true;
@@ -206,10 +208,9 @@ export class MapLibreAdapter implements RendererAdapter {
     this.resetBaseErrors();
     this.emitBaseStatus({ state: 'loading', layerId: id });
     // setStyle wipes all sources/layers/images; rebuild once the style reloads.
+    const styleChanged = new Promise<void>((resolve) => this.map.once('styledata', () => resolve()));
     this.map.setStyle(baseStyle(id));
-    this.map.once('styledata', () => {
-      void this.rebuild();
-    });
+    void this.rebuildAfterStyle(id, styleChanged);
   }
 
   retryBaseLayer(): void {
@@ -223,6 +224,27 @@ export class MapLibreAdapter implements RendererAdapter {
   }
 
   /** Re-register images and re-add all document layers (after a style swap). */
+  private async rebuildAfterStyle(id: string, styleChanged: Promise<void>): Promise<void> {
+    await styleChanged;
+    await new Promise<void>((resolve) => {
+      const started = Date.now();
+      const check = (): void => {
+        if (id !== this.currentBaseId) {
+          resolve();
+          return;
+        }
+        const baseReady = id === 'blank' ? Boolean(this.map.getLayer('background')) : Boolean(this.map.getLayer('base'));
+        if (baseReady || Date.now() - started >= 2000) {
+          resolve();
+          return;
+        }
+        setTimeout(check, 25);
+      };
+      setTimeout(check, 0);
+    });
+    if (id === this.currentBaseId) await this.rebuild();
+  }
+
   private async rebuild(): Promise<void> {
     if (!this.geojson) return;
     this.icons = new IconManager(this.map);
@@ -250,6 +272,7 @@ export class MapLibreAdapter implements RendererAdapter {
     this.removePointLayers();
     if (this.map.getSource(SRC.points)) this.map.removeSource(SRC.points);
     this.addPointSourceAndLayers();
+    this.addDomPointFallbacks();
     this.applyFilters();
   }
 
@@ -346,19 +369,23 @@ export class MapLibreAdapter implements RendererAdapter {
       if (this.map.getLayer(layer)) this.map.setFilter(layer, hiddenExpr);
     }
     // The point layer keeps its cluster-exclusion base filter when clustering.
-    if (this.map.getLayer('kv-points')) {
+    for (const pointLayer of ['kv-points', 'kv-point-circles']) {
+      if (!this.map.getLayer(pointLayer)) continue;
       const base: ExpressionSpecification | null = this.clustered
         ? ['!', ['has', 'point_count']]
         : null;
       const combined: ExpressionSpecification | null =
         base && hiddenExpr ? ['all', base, hiddenExpr] : (hiddenExpr ?? base);
-      this.map.setFilter('kv-points', combined);
+      this.map.setFilter(pointLayer, combined);
     }
     // Ground overlays are raster layers — toggle their visibility directly.
     for (const layerId of this.overlayLayerIds) {
       if (!this.map.getLayer(layerId)) continue;
       const fid = layerId.replace(/^kv-overlay-/, '');
       this.map.setLayoutProperty(layerId, 'visibility', this.hidden.has(fid) ? 'none' : 'visible');
+    }
+    for (const [featureId, marker] of this.pointMarkers) {
+      marker.getElement().hidden = this.hidden.has(featureId);
     }
   }
 
@@ -454,6 +481,7 @@ export class MapLibreAdapter implements RendererAdapter {
     });
 
     this.addPointSourceAndLayers();
+    this.addDomPointFallbacks();
     this.addOverlays();
     this.applyFilters();
   }
@@ -499,6 +527,21 @@ export class MapLibreAdapter implements RendererAdapter {
       });
     }
 
+    // Always paint a native circle beneath icons. It guarantees that a point
+    // remains visible when a remote/custom icon cannot be decoded or uploaded.
+    map.addLayer({
+      id: 'kv-point-circles',
+      type: 'circle',
+      source: SRC.points,
+      ...(this.clustered ? { filter: ['!', ['has', 'point_count']] as ExpressionSpecification } : {}),
+      paint: {
+        'circle-color': '#d15f32',
+        'circle-radius': 7,
+        'circle-stroke-color': '#ffffff',
+        'circle-stroke-width': 2,
+      },
+    });
+
     // Individual points as icon symbols (hidden when part of a cluster).
     // Note: `icon-size` is a LAYOUT property and cannot read feature-state, so
     // point hover is expressed through the paint `icon-opacity` below instead.
@@ -533,9 +576,42 @@ export class MapLibreAdapter implements RendererAdapter {
   }
 
   private removePointLayers(): void {
-    for (const id of ['kv-clusters', 'kv-cluster-count', 'kv-points']) {
+    for (const marker of this.pointMarkers.values()) marker.remove();
+    this.pointMarkers.clear();
+    for (const id of ['kv-clusters', 'kv-cluster-count', 'kv-points', 'kv-point-circles']) {
       if (this.map.getLayer(id)) this.map.removeLayer(id);
     }
+  }
+
+  private addDomPointFallbacks(): void {
+    if (!this.geojson) return;
+    const limit = this.clustered ? 500 : 2000;
+    if (this.geojson.points.features.length > limit) return;
+    for (const feature of this.geojson.points.features) {
+      const lng = feature.geometry.coordinates[0]!;
+      const lat = feature.geometry.coordinates[1]!;
+      const element = document.createElement('button');
+      element.type = 'button';
+      element.className = 'kv-dom-point';
+      element.style.background = feature.properties.pointColor;
+      element.title = feature.properties.title || 'KML point';
+      element.setAttribute('aria-label', feature.properties.title || 'KML point');
+      element.addEventListener('click', (event) => {
+        event.stopPropagation();
+        this.handleDomMarkerClick(feature.properties.featureId, [lng, lat]);
+      });
+      const marker = new maplibregl.Marker({ element, anchor: 'center' }).setLngLat([lng, lat]).addTo(this.map);
+      this.pointMarkers.set(feature.properties.featureId, marker);
+    }
+  }
+
+  private handleDomMarkerClick(featureId: string, lngLat: Position): void {
+    if (!this.clickCb) return;
+    const point = this.map.project([lngLat[0], lngLat[1]]);
+    const layers = INTERACTIVE_LAYERS.filter((layer) => this.map.getLayer(layer));
+    const rendered = this.map.queryRenderedFeatures([[point.x - 4, point.y - 4], [point.x + 4, point.y + 4]], { layers });
+    const featureIds = [...new Set([featureId, ...rendered.map((feature) => feature.properties?.featureId as string | undefined).filter((id): id is string => Boolean(id))])];
+    this.clickCb({ featureIds, lngLat });
   }
 
   private addOverlays(): void {
