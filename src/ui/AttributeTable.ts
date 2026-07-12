@@ -26,7 +26,14 @@ export class AttributeTable {
   private draw(title: string): void {
     clear(this.container);
     const columns = this.columns();
-    const search = el('input', { type: 'search', class: 'table-search', placeholder: 'Filter attributes…', 'aria-label': 'Filter attribute table', oninput: () => { this.query = search.value.toLowerCase(); this.draw(title); } }) as HTMLInputElement;
+    const search = el('input', { type: 'search', class: 'table-search', placeholder: 'Filter attributes…', 'aria-label': 'Filter attribute table', oninput: () => {
+      this.query = search.value.toLowerCase();
+      const cursor = search.selectionStart ?? search.value.length;
+      this.draw(title);
+      const replacement = this.container.querySelector<HTMLInputElement>('.table-search');
+      replacement?.focus();
+      replacement?.setSelectionRange(cursor, cursor);
+    } }) as HTMLInputElement;
     search.value = this.query;
     const table = el('table', { class: 'attribute-grid' });
     const header = el('tr');
