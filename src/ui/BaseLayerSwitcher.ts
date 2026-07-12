@@ -3,6 +3,8 @@ import { el } from './dom.ts';
 
 /** A small dropdown to switch the base map. */
 export class BaseLayerSwitcher {
+  private readonly select: HTMLSelectElement;
+
   constructor(
     container: HTMLElement,
     layers: BaseLayerDef[],
@@ -17,6 +19,11 @@ export class BaseLayerSwitcher {
       ),
     ) as HTMLSelectElement;
     select.value = initialId;
+    this.select = select;
     container.append(select);
+  }
+
+  setValue(id: string): void {
+    this.select.value = id;
   }
 }

@@ -12,6 +12,11 @@ export interface FeatureClickEvent {
   lngLat: Position;
 }
 
+export type BaseLayerStatus =
+  | { state: 'loading'; layerId: string }
+  | { state: 'ready'; layerId: string }
+  | { state: 'error'; layerId: string; message: string };
+
 /**
  * The contract between the app/UI and any rendering engine. MapLibre satisfies
  * it today; a Cesium 3D adapter can satisfy it later without changes above this
@@ -36,6 +41,8 @@ export interface RendererAdapter {
 
   listBaseLayers(): BaseLayerDef[];
   setBaseLayer(id: string): void;
+  retryBaseLayer(): void;
+  onBaseLayerStatus(cb: (status: BaseLayerStatus) => void): void;
 
   /** Toggle placemark name labels. */
   setLabelsVisible(visible: boolean): void;

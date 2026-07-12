@@ -13,6 +13,11 @@ export interface LoadResult {
   resolver: AssetResolver;
 }
 
+export interface UrlLoadOptions {
+  signal?: AbortSignal;
+  onProgress?: (loaded: number, total?: number) => void;
+}
+
 // ZIP local-file-header magic: "PK\x03\x04".
 const ZIP_MAGIC = [0x50, 0x4b, 0x03, 0x04];
 
@@ -45,15 +50,78 @@ export async function loadBytes(bytes: Uint8Array, fileName: string): Promise<Lo
 }
 
 /** Fetch a KML/KMZ from a URL (used by the GitHub Pages / `?src=` path). */
-export async function loadUrl(url: string): Promise<LoadResult> {
-  const res = await fetch(url);
-  if (!res.ok) throw new Error(`Failed to fetch ${url}: ${res.status} ${res.statusText}`);
+export function validateRemoteUrl(value: string): URL {
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    throw new Error('Enter a valid URL.');
+  }
+  const localHttp =
+    url.protocol === 'http:' &&
+    (url.hostname === 'localhost' || url.hostname === '127.0.0.1' || url.hostname === '[::1]');
+  if (url.protocol !== 'https:' && !localHttp) {
+    throw new Error('Remote files must use HTTPS (HTTP is allowed only for localhost).');
+  }
+  return url;
+}
+
+export async function loadUrl(value: string, options: UrlLoadOptions = {}): Promise<LoadResult> {
+  const url = validateRemoteUrl(value);
+  let res: Response;
+  try {
+    res = await fetch(url, { signal: options.signal });
+  } catch (error) {
+    if ((error as Error).name === 'AbortError') throw error;
+    throw new Error('Could not download this URL. The server may be offline or may not allow browser access (CORS).');
+  }
+  if (!res.ok) throw new Error(`Remote server returned ${res.status} ${res.statusText}.`);
   const declaredLength = Number(res.headers.get('content-length'));
   if (Number.isFinite(declaredLength) && declaredLength > MAX_INPUT_BYTES) {
     throw new Error(`Remote file exceeds the ${MAX_INPUT_BYTES / 1024 / 1024} MB limit.`);
   }
-  const bytes = new Uint8Array(await res.arrayBuffer());
-  const fileName = url.split('/').pop() || 'remote';
+  const total = Number.isFinite(declaredLength) && declaredLength >= 0 ? declaredLength : undefined;
+  let bytes: Uint8Array;
+  if (!res.body) {
+    bytes = new Uint8Array(await res.arrayBuffer());
+  } else {
+    const reader = res.body.getReader();
+    const chunks: Uint8Array[] = [];
+    let loaded = 0;
+    let finished = false;
+    while (!finished) {
+      const { done, value: chunk } = await reader.read();
+      if (done) {
+        finished = true;
+        continue;
+      }
+      loaded += chunk.byteLength;
+      if (loaded > MAX_INPUT_BYTES) {
+        await reader.cancel();
+        throw new Error(`Remote file exceeds the ${MAX_INPUT_BYTES / 1024 / 1024} MB limit.`);
+      }
+      chunks.push(chunk);
+      options.onProgress?.(loaded, total);
+    }
+    bytes = new Uint8Array(loaded);
+    let offset = 0;
+    for (const chunk of chunks) {
+      bytes.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+  }
+  if (bytes.byteLength > MAX_INPUT_BYTES) {
+    throw new Error(`Remote file exceeds the ${MAX_INPUT_BYTES / 1024 / 1024} MB limit.`);
+  }
+  const finalUrl = new URL(res.url || url.href);
+  const rawPathName = finalUrl.pathname.split('/').pop() || 'remote';
+  let pathName = rawPathName;
+  try {
+    pathName = decodeURIComponent(rawPathName);
+  } catch {
+    // Keep the encoded name when a server returns malformed percent escapes.
+  }
+  const fileName = pathName || 'remote';
   return loadBytes(bytes, fileName);
 }
 

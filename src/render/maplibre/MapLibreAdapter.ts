@@ -10,6 +10,7 @@ import type { BBox, KmlDocument, KmlNode, Position } from '../../model/types.ts'
 import { isContainer } from '../../model/types.ts';
 import { renderableIds } from '../../model/traverse.ts';
 import type {
+  BaseLayerStatus,
   BaseLayerDef,
   FeatureClickEvent,
   RendererAdapter,
@@ -34,6 +35,9 @@ const FONT_STACK = ['Open Sans Regular', 'Noto Sans Regular'];
 export class MapLibreAdapter implements RendererAdapter {
   private map!: MlMap;
   private currentBaseId = DEFAULT_BASE_LAYER_ID;
+  private baseStatusCb: ((status: BaseLayerStatus) => void) | null = null;
+  private baseErrorCount = 0;
+  private baseErrorTimer: ReturnType<typeof setTimeout> | null = null;
 
   private doc: KmlDocument | null = null;
   private geojson: DocumentGeoJSON | null = null;
@@ -73,6 +77,17 @@ export class MapLibreAdapter implements RendererAdapter {
     // Surface style/source errors (e.g. invalid layer specs) rather than
     // letting MapLibre swallow them into a silent no-op.
     this.map.on('error', (e) => console.error('[maplibre]', e.error?.message ?? e));
+    this.map.on('error', (e) => {
+      // MapLibre also emits renderer, icon, glyph, and document-source errors.
+      // Only failures attributed to our raster source indicate a basemap outage.
+      if ((e as typeof e & { sourceId?: string }).sourceId === 'base') {
+        this.recordBaseError(e.error?.message ?? 'Basemap resources failed to load.');
+      }
+    });
+    this.map.on('idle', () => {
+      this.resetBaseErrors();
+      this.emitBaseStatus({ state: 'ready', layerId: this.currentBaseId });
+    });
 
     this.map.on('click', (e) => this.handleClick(e));
     for (const layer of INTERACTIVE_LAYERS) {
@@ -84,7 +99,7 @@ export class MapLibreAdapter implements RendererAdapter {
       this.map.on('mousemove', layer, (e) => this.handleHover(layer, e));
     }
 
-    await this.ready();
+    this.emitBaseStatus({ state: 'loading', layerId: this.currentBaseId });
   }
 
   /**
@@ -108,6 +123,16 @@ export class MapLibreAdapter implements RendererAdapter {
           resolve();
         }
       }, 50);
+      // Online raster sources can prevent isStyleLoaded() from settling. The
+      // parsed style is still ready for document sources after styledata.
+      this.map.once('styledata', () => {
+        clearInterval(timer);
+        resolve();
+      });
+      setTimeout(() => {
+        clearInterval(timer);
+        resolve();
+      }, 1500);
     });
   }
 
@@ -169,11 +194,23 @@ export class MapLibreAdapter implements RendererAdapter {
   setBaseLayer(id: string): void {
     if (id === this.currentBaseId) return;
     this.currentBaseId = id;
+    this.resetBaseErrors();
+    this.emitBaseStatus({ state: 'loading', layerId: id });
     // setStyle wipes all sources/layers/images; rebuild once the style reloads.
     this.map.setStyle(baseStyle(id));
     this.map.once('styledata', () => {
       void this.rebuild();
     });
+  }
+
+  retryBaseLayer(): void {
+    const id = this.currentBaseId;
+    this.currentBaseId = '';
+    this.setBaseLayer(id);
+  }
+
+  onBaseLayerStatus(cb: (status: BaseLayerStatus) => void): void {
+    this.baseStatusCb = cb;
   }
 
   /** Re-register images and re-add all document layers (after a style swap). */
@@ -220,11 +257,35 @@ export class MapLibreAdapter implements RendererAdapter {
   }
 
   destroy(): void {
+    this.resetBaseErrors();
     this.popup?.remove();
     this.map?.remove();
   }
 
   // --- internals -----------------------------------------------------------
+
+  private emitBaseStatus(status: BaseLayerStatus): void {
+    this.baseStatusCb?.(status);
+  }
+
+  private recordBaseError(message: string): void {
+    if (this.currentBaseId === 'blank') return;
+    this.baseErrorCount += 1;
+    if (this.baseErrorTimer) clearTimeout(this.baseErrorTimer);
+    this.baseErrorTimer = setTimeout(() => {
+      if (this.baseErrorCount >= 3 || !navigator.onLine) {
+        this.emitBaseStatus({ state: 'error', layerId: this.currentBaseId, message });
+      }
+      this.baseErrorCount = 0;
+      this.baseErrorTimer = null;
+    }, 800);
+  }
+
+  private resetBaseErrors(): void {
+    this.baseErrorCount = 0;
+    if (this.baseErrorTimer) clearTimeout(this.baseErrorTimer);
+    this.baseErrorTimer = null;
+  }
 
   private setHidden(featureId: string, hide: boolean): void {
     if (hide) this.hidden.add(featureId);

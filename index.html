@@ -11,24 +11,57 @@
   </head>
   <body>
     <div id="app">
-      <aside id="sidebar">
+      <aside id="sidebar" aria-label="Places sidebar">
         <header id="sidebar-header">
-          <h1>KMZ Viewer</h1>
+          <div class="brand-mark" aria-hidden="true">K</div>
+          <div class="brand-copy"><h1>KMZ Viewer</h1><span>Local geospatial viewer</span></div>
+          <button id="sidebar-close" class="icon-button sidebar-close" type="button" aria-label="Close sidebar">×</button>
+        </header>
+        <div id="sidebar-empty" class="sidebar-empty">
+          <div class="empty-illustration" aria-hidden="true">⌖</div>
+          <h2>Bring your map to life</h2>
+          <p>Open a KML or KMZ to explore its places, paths, polygons, and overlays.</p>
+          <p id="empty-error" class="empty-error" hidden role="alert"></p>
+          <button id="empty-open" class="button button-primary" type="button">Open file</button>
+          <button id="empty-demo" class="button button-ghost" type="button">Try the demo</button>
+          <p class="privacy-note">Your files stay on this device.</p>
+        </div>
+        <div id="document-panel" hidden>
+          <section class="document-summary">
+            <div><span class="eyebrow">Current document</span><h2 id="document-title">Untitled</h2></div>
+            <button id="fit-all" class="icon-button" type="button" aria-label="Fit all features" title="Fit all features">⊙</button>
+          </section>
+          <div id="view-options"></div>
+          <div id="tree-search"></div>
+          <div id="layer-tree"></div>
+          <div id="warnings"></div>
+        </div>
+        <footer id="sidebar-footer">
+          <label class="settings-field"><span>Theme</span><select id="theme-select" aria-label="Theme"><option value="light">Light</option><option value="dark">Dark</option><option value="system">System</option></select></label>
+        </footer>
+        <div id="sidebar-resizer" role="separator" aria-orientation="vertical" aria-label="Resize sidebar" tabindex="0"></div>
+      </aside>
+      <main id="map-shell">
+        <header id="map-toolbar">
+          <button id="sidebar-toggle" class="icon-button" type="button" aria-label="Toggle sidebar" aria-expanded="true">☰</button>
+          <button id="toolbar-open" class="button button-primary button-compact" type="button">Open</button>
+          <div class="toolbar-spacer"></div>
           <div id="baselayer-switcher"></div>
         </header>
-        <div id="dropzone"></div>
-        <div id="view-options"></div>
-        <div id="tree-search"></div>
-        <div id="layer-tree"></div>
-        <div id="warnings"></div>
-      </aside>
-      <div id="map">
+        <div id="basemap-banner" class="basemap-banner" hidden role="status">
+          <div><strong>Basemap unavailable</strong><span id="basemap-message">The selected map could not be loaded.</span></div>
+          <button id="basemap-retry" class="button button-ghost button-compact" type="button">Retry</button>
+          <button id="basemap-blank" class="button button-secondary button-compact" type="button">Use Blank</button>
+        </div>
+        <div id="map" aria-label="Map">
         <div id="map-legends" aria-live="polite"></div>
         <div id="map-overlay" hidden>
-          <div class="spinner" role="status" aria-label="Loading"></div>
+          <div class="loading-card" role="status"><div class="spinner"></div><span id="loading-message">Loading map data…</span></div>
         </div>
-      </div>
+        </div>
+      </main>
     </div>
+    <div id="open-dialog-root"></div>
     <div id="toasts" aria-live="polite"></div>
     <script type="module" src="/src/main.ts"></script>
   </body>

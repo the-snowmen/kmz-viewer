@@ -16,7 +16,9 @@ It does one thing well: **open a `.kmz`/`.kml` and look at it.** No spatial anal
 - 📦 **KMZ archives** — unzipped in-browser (fflate); icons and overlay images resolve from the archive.
 - 🔎 **Filter & keyboard nav** — type to filter the Places tree (matches keep their folder path); full keyboard navigation (arrows to move, →/← to expand/collapse, Space to toggle, Enter to fly-to).
 - 💾 **Remembers your setup** — base map and label/cluster toggles persist across sessions; a loading spinner and toasts give clear feedback.
-- 🔗 **Load anywhere** — drag-and-drop, file picker, `?src=<url>` query parameter, or (desktop) native "Open with" file association.
+- 🔗 **Load anywhere** — drag-and-drop, the unified Open dialog, confirmed `?src=<url>` links, a bundled demo, or (desktop) native "Open with" file association.
+- 🌗 **Modern responsive workspace** — light-first Light/Dark/System themes, a resizable desktop sidebar, and a mobile drawer.
+- 📴 **Resilient offline UI** — basemap failures never block local files; retry the selected map or explicitly switch to Blank.
 - 🖥️ **Web + desktop** — the same build runs on GitHub Pages and as a standalone [Tauri](https://tauri.app) desktop app.
 - ⚡ **Lightweight and bounded** — no UI framework; KMZ input, archive-entry, and expanded-size limits prevent accidental resource exhaustion.
 

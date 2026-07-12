@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { loadPrefs, savePrefs } from '../../src/app/prefs.ts';
+import { clampSidebarWidth, loadPrefs, savePrefs } from '../../src/app/prefs.ts';
 
 describe('prefs', () => {
   beforeEach(() => localStorage.clear());
@@ -9,12 +9,23 @@ describe('prefs', () => {
     expect(p.labels).toBe(true);
     expect(p.cluster).toBe(false);
     expect(typeof p.baseLayerId).toBe('string');
+    expect(p.theme).toBe('light');
+    expect(p.sidebarWidth).toBe(340);
+    expect(p.sidebarCollapsed).toBe(false);
   });
 
   it('round-trips saved prefs', () => {
-    savePrefs({ baseLayerId: 'osm', labels: false, cluster: true });
+    savePrefs({ baseLayerId: 'osm', labels: false, cluster: true, theme: 'dark', sidebarWidth: 400, sidebarCollapsed: true });
     const p = loadPrefs();
-    expect(p).toEqual({ baseLayerId: 'osm', labels: false, cluster: true });
+    expect(p).toEqual({ baseLayerId: 'osm', labels: false, cluster: true, theme: 'dark', sidebarWidth: 400, sidebarCollapsed: true });
+  });
+
+  it('migrates old preferences and clamps sidebar width', () => {
+    localStorage.setItem('kmz-viewer:prefs', JSON.stringify({ baseLayerId: 'osm', labels: false, cluster: true, sidebarWidth: 9999 }));
+    const p = loadPrefs();
+    expect(p.theme).toBe('light');
+    expect(p.sidebarWidth).toBe(520);
+    expect(clampSidebarWidth(10)).toBe(280);
   });
 
   it('falls back to defaults for missing/invalid fields', () => {
