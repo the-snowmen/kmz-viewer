@@ -15,3 +15,9 @@ src-tauri/gen/
 
 # Test / coverage
 coverage/
+
+# logbook dev journal (local-only by default; remove this line to commit it)
+/logbook/
+
+# fresh-eyes external-user reviews (local-only maintainer artifacts)
+/fresh-eyes/
