@@ -37,7 +37,14 @@ try {
     const context = await browser.newContext({ viewport });
     const page = await context.newPage();
     const errors = [];
-    page.on('pageerror', (error) => errors.push(error.message));
+    page.on('pageerror', (error) => {
+      // A GPU-less CI runner may provide no WebGL backend (e.g. headless
+      // Firefox), so MapLibre cannot create a map context there. The UI shell
+      // must still render — assert that below — but ignore only this specific
+      // environment limitation, not other page errors.
+      if (/webgl|Failed to initialize WebGL|Exhausted GL driver/i.test(error.message)) return;
+      errors.push(error.message);
+    });
     await page.addInitScript(() => localStorage.setItem('kmz-viewer:prefs', JSON.stringify({ baseLayerId: 'blank', labels: false, cluster: true, theme: 'light', sidebarWidth: 340, sidebarCollapsed: false })));
     await page.goto(URL, { waitUntil: 'domcontentloaded' });
 
