@@ -71,7 +71,7 @@ export class AttributeTable {
   private draw(title: string, useWorkerRows = false): void {
     clear(this.container);
     const columns = this.cachedColumns;
-    const search = el('input', { type: 'search', class: 'table-search', placeholder: 'Filter attributes…', 'aria-label': 'Filter attribute table', oninput: () => {
+    const search = el('input', { type: 'search', class: 'table-search', name: 'attribute-filter', placeholder: 'Filter attributes…', 'aria-label': 'Filter attribute table', oninput: () => {
       const nextQuery = search.value.toLowerCase();
       const cursor = search.selectionStart ?? search.value.length;
       const redraw = (): void => {
@@ -93,7 +93,7 @@ export class AttributeTable {
     search.value = this.query;
     const table = el('table', { class: 'attribute-grid' });
     const header = el('tr');
-    for (const column of columns) header.append(el('th', { scope: 'col' }, el('button', { type: 'button', onclick: () => {
+    for (const column of columns) header.append(el('th', { scope: 'col', 'aria-sort': this.sortKey === column.key ? (this.ascending ? 'ascending' : 'descending') : 'none' }, el('button', { type: 'button', onclick: () => {
       if (this.sortKey === column.key) this.ascending = !this.ascending;
       else { this.sortKey = column.key; this.ascending = true; }
       if (this.filterWorker) this.queryInWorker(this.query, title);

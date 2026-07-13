@@ -39,6 +39,7 @@ export interface AppElements {
   baseSwitcher: HTMLElement;
   overlay: HTMLElement;
   toasts: HTMLElement;
+  srLive: HTMLElement;
   openDialogRoot: HTMLElement;
   sidebar: HTMLElement;
   sidebarEmpty: HTMLElement;
@@ -107,6 +108,7 @@ export class App {
       onFlyTo: (nodeId) => {
         this.adapter.flyToNode(nodeId);
         this.selectFeature(nodeId, false);
+        this.collapseSidebarForMobile();
       },
     });
     this.legends = new Legend(this.els.mapLegends);
@@ -182,6 +184,7 @@ export class App {
     document.documentElement.style.setProperty('--sidebar-width', `${this.prefs.sidebarWidth}px`);
     document.body.classList.toggle('sidebar-collapsed', this.prefs.sidebarCollapsed);
     this.els.sidebarToggle.setAttribute('aria-expanded', String(!this.prefs.sidebarCollapsed));
+    this.applySidebarHidden(this.prefs.sidebarCollapsed);
     this.els.sidebarToggle.addEventListener('click', () => this.setSidebarCollapsed(!document.body.classList.contains('sidebar-collapsed')));
     this.els.sidebarClose.addEventListener('click', () => this.setSidebarCollapsed(true));
     this.els.fitAllButton.addEventListener('click', () => {
@@ -226,9 +229,28 @@ export class App {
   }
 
   private setSidebarCollapsed(collapsed: boolean): void {
+    const hadFocusInside = this.els.sidebar.contains(document.activeElement);
     document.body.classList.toggle('sidebar-collapsed', collapsed);
     this.els.sidebarToggle.setAttribute('aria-expanded', String(!collapsed));
+    this.applySidebarHidden(collapsed);
+    // A collapsed sidebar slides fully off-screen, so keep keyboard focus out of it.
+    if (collapsed && hadFocusInside) this.els.sidebarToggle.focus();
+    else if (!collapsed && window.matchMedia('(max-width: 720px)').matches) this.els.sidebarClose.focus();
     this.updatePrefs({ sidebarCollapsed: collapsed });
+  }
+
+  /** Take the off-screen (collapsed) sidebar out of the a11y and tab trees. */
+  private applySidebarHidden(collapsed: boolean): void {
+    this.els.sidebar.inert = collapsed;
+    if (collapsed) this.els.sidebar.setAttribute('aria-hidden', 'true');
+    else this.els.sidebar.removeAttribute('aria-hidden');
+  }
+
+  /** On phones, collapse the sidebar so a freshly loaded/selected feature reveals the map. */
+  private collapseSidebarForMobile(): void {
+    if (window.matchMedia('(max-width: 720px)').matches && !document.body.classList.contains('sidebar-collapsed')) {
+      this.setSidebarCollapsed(true);
+    }
   }
 
   private applyTheme(theme: ThemePreference): void {
@@ -310,6 +332,7 @@ export class App {
     const input = el('input', {
       type: 'search',
       class: 'tree-search-input',
+      name: 'tree-filter',
       placeholder: 'Search places…',
       'aria-label': 'Search places',
       oninput: () => this.tree?.filter(input.value),
@@ -366,6 +389,7 @@ export class App {
       this.renderActiveDocument();
       if (entry.document.bounds) this.adapter.fitBounds(entry.document.bounds);
       this.setState('loaded');
+      this.collapseSidebarForMobile();
       toast(this.els.toasts, `Loaded ${result.fileName}`, 'success');
     } catch (error) {
       if (error instanceof CancelledError || (error as Error).name === 'AbortError') return;
@@ -469,6 +493,13 @@ export class App {
     this.adapter.setSelectedFeature(featureId);
     this.renderFeatureInspector(featureId);
     if (flyTo) this.adapter.flyToNode(featureId);
+    const node = this.combinedDocument?.nodeIndex.get(featureId);
+    if (node?.name) this.announce(`${node.name} selected`);
+  }
+
+  /** Push a message to the polite live region for screen-reader users. */
+  private announce(message: string): void {
+    this.els.srLive.textContent = message;
   }
 
   private clearSelection(): void {

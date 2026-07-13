@@ -53,6 +53,7 @@ export class FeatureInspector {
     }
 
     const preview = el('div', { class: 'inspector-coordinate-preview' });
+    preview.append(el('span', { class: 'inspector-crs' }, 'EPSG:4326 · lon, lat, alt (m)'));
     for (const position of geometry.preview) preview.append(el('code', {}, formatPosition(position)));
     if (geometry.coordinateCount > 3) preview.append(el('span', {}, `+${(geometry.coordinateCount - 3).toLocaleString()} more`));
 
