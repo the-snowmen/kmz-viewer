@@ -17,6 +17,21 @@ const ICONS: Record<KmlNode['kind'], string> = {
   screenOverlay: '🏷️',
 };
 
+/**
+ * Tree glyph for a node. Placemarks vary by geometry so a line or polygon isn't
+ * shown as a point pin — the tree is where users scan geometry fastest.
+ */
+function iconFor(node: KmlNode): string {
+  if (node.kind === 'placemark') {
+    switch (node.geometry.type) {
+      case 'LineString': return '〰️';
+      case 'Polygon': return '⬢';
+      default: return ICONS.placemark;
+    }
+  }
+  return ICONS[node.kind];
+}
+
 interface RowRef {
   node: KmlNode;
   li: HTMLLIElement;
@@ -92,7 +107,7 @@ export class LayerTree {
     this.order = [];
     this.parentOf.clear();
 
-    const list = el('ul', { class: 'tree-root' });
+    const list = el('ul', { class: 'tree-root', role: 'tree', 'aria-label': 'Places' });
     for (const root of doc.roots) list.append(this.renderNode(root, null));
     this.container.append(list);
     this.refreshAll();
@@ -121,7 +136,7 @@ export class LayerTree {
   select(nodeId: string | null): void {
     this.selectedId = nodeId;
     if (!nodeId) {
-      for (const row of this.rows.values()) row.row.classList.remove('selected');
+      for (const row of this.rows.values()) { row.row.classList.remove('selected'); row.row.setAttribute('aria-selected', 'false'); }
       if (this.virtual) this.renderVirtual();
       return;
     }
@@ -142,6 +157,7 @@ export class LayerTree {
     if (!ref) return;
     for (const row of this.rows.values()) row.row.classList.remove('selected');
     ref.row.classList.add('selected');
+    ref.row.setAttribute('aria-selected', 'true');
     this.setFocused(nodeId, false);
     ref.row.scrollIntoView({ block: 'nearest' });
   }
@@ -156,6 +172,7 @@ export class LayerTree {
         return;
       }
       for (const { li } of this.rows.values()) li.classList.remove('filtered-hidden');
+      this.setEmptyMessage(false);
       return;
     }
 
@@ -191,6 +208,14 @@ export class LayerTree {
       // Expand visible containers so matches are revealed.
       if (visible.has(id) && ref.childList) this.setExpanded(ref, true);
     }
+    this.setEmptyMessage(matched.size === 0);
+  }
+
+  /** Show a "no matching places" hint so a zero-match filter doesn't read as broken. */
+  private setEmptyMessage(show: boolean): void {
+    const existing = this.container.querySelector('.tree-empty');
+    if (show && !existing) this.container.append(el('p', { class: 'tree-empty' }, 'No matching places'));
+    else if (!show && existing) existing.remove();
   }
 
   private renderNode(node: KmlNode, parentId: string | null): HTMLLIElement {
@@ -200,17 +225,19 @@ export class LayerTree {
     const checkbox = el('input', {
       type: 'checkbox',
       class: 'tree-check',
+      name: 'layer-visibility',
       tabindex: -1,
+      'aria-label': `Show ${node.name ?? node.kind}`,
       onchange: () => this.toggle(node, checkbox.checked),
     }) as HTMLInputElement;
 
     const label = el(
       'span',
       { class: 'tree-label', title: node.name ?? node.kind },
-      `${ICONS[node.kind]} ${node.name ?? '(unnamed)'}`,
+      `${iconFor(node)} ${node.name ?? '(unnamed)'}`,
     );
 
-    const row = el('div', { class: 'tree-row', tabindex: -1, role: 'treeitem' }, checkbox, label);
+    const row = el('div', { class: 'tree-row', tabindex: -1, role: 'treeitem', 'aria-level': (this.depthOf.get(node.id) ?? 0) + 1 }, checkbox, label);
     row.addEventListener('focus', () => this.setFocused(node.id, false));
     label.addEventListener('click', () => {
       this.setFocused(node.id, true);
@@ -221,11 +248,11 @@ export class LayerTree {
     const ref: RowRef = { node, li, row, checkbox };
 
     if (isContainer(node) && node.children.length > 0) {
-      const childList = el('ul', { class: 'tree-children' }) as HTMLUListElement;
+      const childList = el('ul', { class: 'tree-children', role: 'group' }) as HTMLUListElement;
       for (const child of node.children) childList.append(this.renderNode(child, node.id));
       const expander = el(
         'button',
-        { class: 'tree-expander', type: 'button', tabindex: -1, 'aria-label': 'Toggle folder' },
+        { class: 'tree-expander', type: 'button', tabindex: -1, 'aria-label': `Toggle ${node.name ?? 'folder'}` },
         '▾',
       ) as HTMLButtonElement;
       ref.childList = childList;
@@ -493,12 +520,14 @@ export class LayerTree {
       const checkbox = el('input', {
         type: 'checkbox',
         class: 'tree-check',
+        name: 'layer-visibility',
         tabindex: -1,
+        'aria-label': `Show ${node.name ?? node.kind}`,
         onchange: () => this.toggle(node, checkbox.checked),
       }) as HTMLInputElement;
       checkbox.checked = visibleCount > 0;
       checkbox.indeterminate = visibleCount > 0 && visibleCount < leaves.length;
-      const label = el('span', { class: 'tree-label', title: node.name ?? node.kind }, `${ICONS[node.kind]} ${node.name ?? '(unnamed)'}`);
+      const label = el('span', { class: 'tree-label', title: node.name ?? node.kind }, `${iconFor(node)} ${node.name ?? '(unnamed)'}`);
       label.addEventListener('click', () => { this.setFocused(id, true); this.cb.onFlyTo(id); });
       const row = el('div', {
         class: `tree-row${id === this.selectedId ? ' selected' : ''}`,
@@ -506,12 +535,13 @@ export class LayerTree {
         tabindex: id === (this.focusedId ?? order[0]) ? 0 : -1,
         'data-node-id': id,
         'aria-level': (this.depthOf.get(id) ?? 0) + 1,
+        'aria-selected': id === this.selectedId ? 'true' : 'false',
         style: `padding-left:${(this.depthOf.get(id) ?? 0) * 18 + 4}px`,
       });
       row.addEventListener('focus', () => { this.focusedId = id; });
       if (isContainer(node) && node.children.length) {
         const expanded = this.expanded.has(id);
-        const expander = el('button', { class: `tree-expander${expanded ? '' : ' collapsed'}`, type: 'button', tabindex: -1, 'aria-label': 'Toggle folder', onclick: () => {
+        const expander = el('button', { class: `tree-expander${expanded ? '' : ' collapsed'}`, type: 'button', tabindex: -1, 'aria-label': `Toggle ${node.name ?? 'folder'}`, onclick: () => {
           if (expanded) this.expanded.delete(id); else this.expanded.add(id);
           this.renderVirtual();
         } }, '▾');
@@ -523,5 +553,6 @@ export class LayerTree {
     }
     const bottom = el('div', { class: 'tree-virtual-spacer', style: `height:${(order.length - end) * LayerTree.ROW_HEIGHT}px`, 'aria-hidden': true });
     this.container.append(top, list, bottom);
+    if (order.length === 0 && this.filterSet) this.container.append(el('p', { class: 'tree-empty' }, 'No matching places'));
   }
 }
