@@ -24,6 +24,7 @@ const app = new App({
   baseSwitcher: required('baselayer-switcher'),
   overlay: required('map-overlay'),
   toasts: required('toasts'),
+  srLive: required('sr-live'),
   openDialogRoot: required('open-dialog-root'),
   sidebar: required('sidebar'),
   sidebarEmpty: required('sidebar-empty'),
