@@ -1,0 +1,46 @@
+node_modules/
+dist/
+dist-ssr/
+
+# Local configuration and secrets
+.env
+.env.*
+!.env.example
+*.local
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+
+# OS / editor metadata
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Vite / editor
+.vite/
+*.log
+npm-debug.log*
+
+# Tauri (Rust)
+src-tauri/target/
+src-tauri/gen/
+
+# Test / coverage
+coverage/
+playwright-report/
+test-results/
+
+# Temporary files
+*.tmp
+*.temp
+*.bak
+
+# Maintainer notes and review artifacts (local-only)
+/logbook/
+/fresh-eyes/

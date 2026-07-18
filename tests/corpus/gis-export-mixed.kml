@@ -1,0 +1,10 @@
+<?xml version="1.0"?>
+<kml xmlns="http://www.opengis.net/kml/2.2">
+  <Document id="export"><name>Typical GIS export</name>
+    <Folder id="group"><name>Mixed geometry</name><open>1</open>
+      <Placemark id="duplicate"><name>Site A</name><visibility>0</visibility><ExtendedData><Data name="status"><value>active</value></Data><Data name="population"><value>1200</value></Data></ExtendedData><Point><coordinates>-87.63,41.88,182</coordinates></Point></Placemark>
+      <Placemark id="duplicate"><name>Site B</name><MultiGeometry><Point><coordinates>-87.62,41.89</coordinates></Point><LineString><coordinates>-87.64,41.87 -87.61,41.90</coordinates></LineString></MultiGeometry></Placemark>
+      <GroundOverlay id="overlay"><name>Survey image</name><Icon><href>files/survey.png</href></Icon><LatLonBox><north>41.91</north><south>41.86</south><east>-87.60</east><west>-87.66</west><rotation>12</rotation></LatLonBox></GroundOverlay>
+    </Folder>
+  </Document>
+</kml>

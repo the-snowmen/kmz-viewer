@@ -1,0 +1,11 @@
+<?xml version="1.0"?>
+<kml xmlns="http://www.opengis.net/kml/2.2" xmlns:gx="http://www.google.com/kml/ext/2.2">
+  <Document><name>Earth-specific features</name>
+    <NetworkLink><name>Remote layer</name><Link><href>https://example.invalid/data.kml</href></Link></NetworkLink>
+    <Placemark id="model"><name>Building</name><Model><Location><longitude>-87.63</longitude><latitude>41.88</latitude></Location><Link><href>building.dae</href></Link></Model></Placemark>
+    <Placemark id="track"><name>Track</name><gx:Track><when>2026-01-01T00:00:00Z</when><gx:coord>-87.63 41.88 0</gx:coord></gx:Track></Placemark>
+    <PhotoOverlay><name>Panorama</name><Icon><href>pano.jpg</href></Icon></PhotoOverlay>
+    <gx:Tour><name>Flyover</name><gx:Playlist></gx:Playlist></gx:Tour>
+    <Placemark id="timed"><name>Timed sample</name><TimeStamp><when>2026-01-01T00:00:00Z</when></TimeStamp><Point><coordinates>-87.63,41.88,0</coordinates></Point></Placemark>
+  </Document>
+</kml>
