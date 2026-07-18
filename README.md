@@ -1,10 +1,8 @@
 # KMZ Viewer
 
-A lightweight, high-performance **KMZ/KML viewer** for the browser, focused on the everyday job of opening and exploring 2D files.
+A lightweight, high-performance **KMZ/KML viewer** for opening and exploring 2D files in the browser or as a desktop app.
 
-It does one thing well: **open a `.kmz`/`.kml` and look at it.** No spatial analysis, no accounts, no server. Everything runs client-side, so you can host it for free on GitHub Pages or run it as a standalone desktop app. It is a focused viewer, not a full replacement for Google Earth Pro's 3D globe, authoring, imagery, and tour tools.
-
-Google has announced that new Google Earth Pro downloads will end on June 25, 2027; already-installed copies will remain usable. KMZ Viewer is therefore positioned as a simple, open viewing option rather than as a claim of full product parity.
+Open a `.kmz` or `.kml` file and explore it without an account or server. File parsing and rendering happen locally on your device. KMZ Viewer is intentionally focused on fast, everyday 2D viewing.
 
 ## Features
 
@@ -53,6 +51,13 @@ Pushing to `main` triggers `.github/workflows/deploy.yml`, which builds and publ
 
 The Vite `base` path defaults to `/kmz-viewer/` (project Pages); override with `VITE_BASE=/` for a custom domain or the desktop build.
 
+## Privacy and security
+
+- Files opened from your device are processed locally and are not uploaded by the app.
+- Remote files are loaded only after you confirm a `?src=<url>` request.
+- KML description HTML is sanitized before display.
+- Compatibility reports omit coordinates and ExtendedData values. If you report an issue, share only a minimal, redacted sample that contains no confidential information.
+
 ## Desktop app (Tauri)
 
 The desktop build is a thin [Tauri](https://tauri.app) shell that serves the same `dist/` — no viewer logic lives in Rust. It adds a native file-open dialog and registers `.kml`/`.kmz` file associations so the OS "Open with" launches the app; the opened path is read with the fs plugin and run through the exact same parse/render pipeline as the web build (`src/platform/` bridges native open into the app; `@tauri-apps/*` is lazy-imported so it never enters the web bundle).
@@ -96,18 +101,18 @@ The current version and user-facing release notes are available in **Preferences
 
 [Report a KML/KMZ compatibility issue](https://github.com/the-snowmen/kmz-viewer/issues/new?template=kml-compatibility.yml). Do not upload private source files; attach only a minimal redacted sample when necessary.
 
-## Known limitations vs Google Earth
+## Compatibility scope
 
-Because the current backend is a 2D map, some Google Earth features are intentionally out of scope. Most are surfaced in-app as "unsupported feature" warnings rather than silently dropped (the current exception is `<Region>` level-of-detail):
+The current renderer is a 2D map. Features outside that scope are generally reported in-app instead of being silently ignored; `<Region>` level-of-detail is the current exception.
 
-- **No 3D:** no `<Model>` (COLLADA) rendering, terrain elevation, or altitude/extrusion.
-- **No tours or temporal filtering:** `gx:Tour`, `TimeStamp`, `TimeSpan`, and animated time playback are not supported.
-- **NetworkLink** is not fetched (remote content + CORS).
-- **ScreenOverlay** is supported for ordinary image legends; uncommon sizing and rotation variants may differ from Google Earth.
-- **GroundOverlay rotation** is approximated (MapLibre image sources can't truly rotate).
-- **PhotoOverlay**, `gx:Track`, and `<Region>` level-of-detail are not supported.
+- 3D `<Model>` (COLLADA), terrain elevation, altitude, and extrusion are outside the current renderer scope.
+- `gx:Tour`, `TimeStamp`, `TimeSpan`, and animated time playback are not currently rendered.
+- `NetworkLink` content is not fetched because remote loading requires explicit security and CORS handling.
+- Ordinary `ScreenOverlay` image legends are supported; uncommon sizing and rotation variants may render differently.
+- `GroundOverlay` rotation is approximated by the MapLibre image source.
+- `PhotoOverlay`, `gx:Track`, and `<Region>` level-of-detail are not currently rendered.
 
-These are the reason the data layer is kept engine-agnostic: a Cesium backend can fill the 3D gaps later.
+The engine-agnostic data layer leaves room for a future 3D renderer without changing the parser or document model.
 
 ## License
 

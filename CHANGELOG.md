@@ -20,6 +20,6 @@ All notable user-facing changes to KMZ Viewer are recorded here. The in-app copy
 - Improved multi-document visibility, activation, closure, and selection performance.
 - Updated deployment to Node.js 22 and clarified that KMZ Viewer is a focused 2D viewer rather than full Google Earth Pro parity.
 
-### Not included
+### Current scope
 
-- 3D terrain and Models, editing, measurement, NetworkLink fetching, tours, temporal playback, PhotoOverlay, `gx:Track`, and Region LOD remain intentionally unsupported.
+- This release focuses on 2D viewing. 3D terrain and Models, editing, measurement, NetworkLink fetching, tours, temporal playback, PhotoOverlay, `gx:Track`, and Region LOD are outside its current scope.
