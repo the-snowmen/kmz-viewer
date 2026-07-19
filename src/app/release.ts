@@ -1,4 +1,4 @@
-export const APP_VERSION = '0.1.0-beta.1';
+export const APP_VERSION = '0.1.0-beta.2';
 
 export interface ReleaseNote {
   version: string;
@@ -10,6 +10,17 @@ export interface ReleaseNote {
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
     version: APP_VERSION,
+    date: '2026-07-18',
+    title: 'Measurement and compatibility feedback',
+    changes: [
+      'Added geodesic length, perimeter, and area statistics for selected line and polygon features.',
+      'Added temporary distance and area measurement with live results, undo, finish, clear, and responsive controls.',
+      'Unified selected-feature details below the Places tree and removed redundant desktop map popups.',
+      'Added compatibility feedback for every loaded file and expanded the privacy-safe, redacted corpus workflow.',
+    ],
+  },
+  {
+    version: '0.1.0-beta.1',
     date: '2026-07-12',
     title: 'First public beta',
     changes: [

@@ -38,6 +38,8 @@ const app = new App({
   demoButton: required('empty-demo'),
   fitAllButton: required('fit-all'),
   openTableButton: required('open-table'),
+  measureButton: button('measure-button'),
+  measurementPanel: required('measurement-panel'),
   issuesButton: button('issues-button'),
   issuesCount: required('issues-count'),
   attributeTable: required('attribute-table'),

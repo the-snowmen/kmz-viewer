@@ -10,7 +10,7 @@ import { sanitizeHtml } from '../security/sanitizeHtml.ts';
  */
 export function buildPopupHtml(node: PlacemarkNode): string {
   const balloonText = node.style.balloon?.text;
-  if (balloonText) return wrapBalloon(substituteTokens(balloonText, node), node);
+  if (balloonText) return buildDescriptionHtml(node)!;
 
   const parts: string[] = [];
   if (node.name) parts.push(`<h3 class="kv-popup-title">${escapeText(node.name)}</h3>`);
@@ -28,6 +28,14 @@ export function buildPopupHtml(node: PlacemarkNode): string {
 
   if (parts.length === 0) parts.push('<em>(no description)</em>');
   return wrapBalloon(parts.join(''), node);
+}
+
+/** Sanitized KML description/BalloonStyle content for the details inspector. */
+export function buildDescriptionHtml(node: PlacemarkNode): string | null {
+  const balloonText = node.style.balloon?.text;
+  if (balloonText) return wrapBalloon(substituteTokens(balloonText, node), node);
+  if (node.description) return wrapBalloon(`<div class="kv-popup-body">${node.description}</div>`, node);
+  return null;
 }
 
 function wrapBalloon(content: string, node: PlacemarkNode): string {

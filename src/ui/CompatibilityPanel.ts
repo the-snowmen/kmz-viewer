@@ -1,6 +1,7 @@
 import type { KmlDocument, Warning } from '../model/types.ts';
 import { clear, el } from './dom.ts';
 import { COMPATIBILITY_ISSUE_URL } from './AboutPanel.ts';
+import { APP_VERSION } from '../app/release.ts';
 
 type IssueCategory = 'File issue' | 'Unsupported KML' | 'Missing asset' | 'Security limit' | 'Rendering fallback';
 
@@ -33,7 +34,7 @@ export class CompatibilityPanel {
       issues.push({ category: 'Rendering fallback', title: 'Display geometry simplified', message: 'Detailed lines or polygons were simplified for responsive display. Source data was not changed.', action: 'The underlying source coordinates remain complete.', count: 1 });
     }
     this.report = documentReport(document, source, issues);
-    this.render(`Issues for ${source.title}`, source.fileName, issues, document.statistics);
+    this.render(`Compatibility for ${source.title}`, source.fileName, issues, document.statistics);
   }
 
   renderError(message: string): void {
@@ -45,8 +46,9 @@ export class CompatibilityPanel {
   clear(): void {
     this.report = '';
     this.button.disabled = true;
-    this.button.title = 'No document issues';
-    this.button.setAttribute('aria-label', 'Open issues, none reported');
+    this.button.title = 'Open a document to review compatibility';
+    this.button.setAttribute('aria-label', 'Open compatibility and feedback');
+    this.button.classList.remove('has-issues');
     this.count.hidden = true;
     this.count.textContent = '0';
     this.close();
@@ -68,12 +70,12 @@ export class CompatibilityPanel {
   private render(title: string, subtitle: string, issues: DisplayIssue[], statistics?: KmlDocument['statistics']): void {
     clear(this.dialog);
     const total = issues.reduce((sum, issue) => sum + issue.count, 0);
-    this.button.disabled = total === 0;
-    this.button.title = total ? `${total} document issue${total === 1 ? '' : 's'}` : 'No document issues';
-    this.button.setAttribute('aria-label', total ? `Open issues, ${total} reported` : 'Open issues, none reported');
+    this.button.disabled = false;
+    this.button.classList.toggle('has-issues', total > 0);
+    this.button.title = total ? `${total} compatibility issue${total === 1 ? '' : 's'}` : 'Compatibility and feedback';
+    this.button.setAttribute('aria-label', total ? `Open compatibility and feedback, ${total} issues reported` : 'Open compatibility and feedback, no automated issues detected');
     this.count.hidden = total === 0;
     this.count.textContent = String(total);
-    if (total === 0) return;
 
     const groups = new Map<IssueCategory, DisplayIssue[]>();
     for (const issue of issues) {
@@ -83,6 +85,12 @@ export class CompatibilityPanel {
     }
     const content = el('div', { class: 'compatibility-content' });
     if (statistics) content.append(statisticsSummary(statistics));
+    if (total === 0) {
+      content.append(el('section', { class: 'compatibility-ok' },
+        el('strong', {}, 'No automated issues detected'),
+        el('p', {}, 'Automated checks cannot detect every styling, placement, or visual difference. Compare this view with the source application and report anything that looks wrong.'),
+      ));
+    }
     for (const [category, categoryIssues] of groups) {
       const section = el('section', { class: 'issue-group' }, el('h3', {}, category));
       for (const issue of categoryIssues) {
@@ -95,11 +103,11 @@ export class CompatibilityPanel {
       content.append(section);
     }
     this.dialog.append(
-      el('header', { class: 'dialog-header' }, el('div', {}, el('h2', { id: 'compatibility-title' }, title), el('p', {}, subtitle)), el('button', { type: 'button', class: 'icon-button', 'aria-label': 'Close issues', onclick: () => this.close() }, '×')),
+      el('header', { class: 'dialog-header' }, el('div', {}, el('h2', { id: 'compatibility-title' }, title), el('p', {}, subtitle)), el('button', { type: 'button', class: 'icon-button', 'aria-label': 'Close compatibility', onclick: () => this.close() }, '×')),
       content,
       el('footer', { class: 'compatibility-actions' },
-        el('p', {}, 'Diagnostics exclude coordinates and feature attributes.'),
-        el('a', { class: 'button button-ghost button-compact', href: COMPATIBILITY_ISSUE_URL, target: '_blank', rel: 'noopener noreferrer' }, 'Report issue'),
+        el('p', {}, 'Diagnostics exclude coordinates and feature attributes. Share only a minimal redacted sample.'),
+        el('a', { class: 'button button-ghost button-compact', href: COMPATIBILITY_ISSUE_URL, target: '_blank', rel: 'noopener noreferrer' }, 'Report display problem'),
         el('button', { type: 'button', class: 'button button-secondary button-compact', onclick: () => this.onCopy(this.report) }, 'Copy diagnostics'),
       ),
     );
@@ -136,6 +144,8 @@ function documentReport(document: KmlDocument, source: { title: string; fileName
   const statistics = document.statistics;
   return [
     'KMZ Viewer diagnostic report',
+    `App version: ${APP_VERSION}`,
+    'Outcome: loaded',
     `Document title: ${source.title}`,
     `Source file: ${source.fileName}`,
     `Browser: ${navigator.userAgent}`,
@@ -145,12 +155,12 @@ function documentReport(document: KmlDocument, source: { title: string; fileName
     statistics ? `Input bytes: ${statistics.sourceBytes}` : '',
     statistics ? `Expanded bytes: ${statistics.expandedBytes}` : '',
     statistics ? `Processing ms: ${statistics.parseDurationMs}` : '',
-    'Issues:',
+    issues.length ? 'Issues:' : 'Issues: none detected automatically',
     ...issues.map((issue) => `[${issue.category}] ${issue.title} ×${issue.count}: ${issue.message}`),
     'Privacy: feature coordinates and ExtendedData attributes are excluded.',
   ].filter(Boolean).join('\n');
 }
 
 function errorReport(issue: DisplayIssue): string {
-  return ['KMZ Viewer diagnostic report', `Browser: ${navigator.userAgent}`, 'Outcome: load failed', `Issue: [${issue.category}] ${issue.title}: ${issue.message}`, `Suggested action: ${issue.action}`, 'Privacy: feature coordinates and ExtendedData attributes are excluded.'].join('\n');
+  return ['KMZ Viewer diagnostic report', `App version: ${APP_VERSION}`, `Browser: ${navigator.userAgent}`, 'Outcome: load failed', `Issue: [${issue.category}] ${issue.title}: ${issue.message}`, `Suggested action: ${issue.action}`, 'Privacy: feature coordinates and ExtendedData attributes are excluded.'].join('\n');
 }

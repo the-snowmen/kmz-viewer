@@ -2,6 +2,15 @@
 
 All notable user-facing changes to KMZ Viewer are recorded here. The in-app copy is available from **Preferences → About & compatibility → What’s new**.
 
+## [0.1.0-beta.2] — 2026-07-18
+
+### Added
+
+- Geodesic length, perimeter, and area statistics in the feature inspector.
+- Temporary interactive distance and area measurement with live results, undo, finish, clear, and responsive controls.
+- A unified selection-details drawer and a compatibility feedback panel for files with or without automated warnings.
+- A documented redacted-fixture intake loop and representative prefixed vendor-export corpus coverage.
+
 ## [0.1.0-beta.1] — 2026-07-12
 
 ### Added

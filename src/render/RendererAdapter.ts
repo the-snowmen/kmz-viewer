@@ -1,4 +1,5 @@
 import type { BBox, KmlDocument, Position } from '../model/types.ts';
+import type { MeasurementMode, MeasurementState } from '../model/measurement.ts';
 
 /** A selectable base map. */
 export interface BaseLayerDef {
@@ -59,6 +60,13 @@ export interface RendererAdapter {
   setClustering(enabled: boolean): void;
 
   onFeatureClick(cb: (e: FeatureClickEvent) => void): void;
+
+  /** Control a temporary, non-destructive distance or area measurement. */
+  setMeasurementMode(mode: MeasurementMode | null): void;
+  undoMeasurement(): void;
+  finishMeasurement(): void;
+  clearMeasurement(): void;
+  onMeasurementChange(cb: (state: MeasurementState) => void): void;
 
   /** Show a popup at a coordinate with pre-sanitized HTML content. */
   showPopup(lngLat: Position, contentHtml: string): void;

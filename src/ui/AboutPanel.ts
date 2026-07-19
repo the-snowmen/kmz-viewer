@@ -37,11 +37,12 @@ export class AboutPanel {
           'Local KML/KMZ files and multiple open documents',
           'Points, paths, polygons, MultiGeometry, styles, icons, and overlays',
           'Places hierarchy, attributes, search, selection, and clustering',
+          'Geodesic geometry statistics and temporary distance/area measurement',
           'Up to 100,000 mostly simple features with bounded degradation',
         ], 'supported'),
         capabilityList('Not supported', [
           '3D terrain, COLLADA Models, Street View, or historical imagery',
-          'Editing, drawing, measurement, tours, or time playback',
+          'Editing, persistent drawing, tours, or time playback',
           'NetworkLink fetching, PhotoOverlay, gx:Track, or Region LOD',
           'Analytical GIS queries, joins, or spatial processing',
         ], 'unsupported'),
