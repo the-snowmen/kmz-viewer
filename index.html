@@ -30,9 +30,9 @@
         </div>
         <div id="document-panel" hidden>
           <section id="documents-panel"></section>
-          <section id="feature-inspector" hidden aria-label="Feature inspector"></section>
           <div id="tree-search"></div>
           <div id="layer-tree"></div>
+          <section id="feature-inspector" hidden aria-label="Feature inspector"></section>
           <div id="warnings"></div>
         </div>
         <div id="sidebar-resizer" role="separator" aria-orientation="vertical" aria-label="Resize sidebar" tabindex="0"></div>
@@ -43,7 +43,8 @@
           <button id="toolbar-open" class="button button-primary button-compact" type="button">Open</button>
           <button id="fit-all" class="button button-secondary button-compact toolbar-action" type="button" aria-label="Fit all visible documents" title="Fit all visible documents">Fit</button>
           <button id="open-table" class="button button-secondary button-compact toolbar-action" type="button" aria-label="Toggle attribute table" title="Toggle attribute table" aria-pressed="false">Table</button>
-          <button id="issues-button" class="button button-secondary button-compact toolbar-action issues-button" type="button" disabled aria-label="Open issues, none reported" title="No document issues">Issues <span id="issues-count" class="toolbar-count" hidden>0</span></button>
+          <button id="measure-button" class="button button-secondary button-compact toolbar-action" type="button" aria-label="Toggle measurement tool" title="Measure distance or area" aria-pressed="false">Measure</button>
+          <button id="issues-button" class="button button-secondary button-compact toolbar-action issues-button" type="button" disabled aria-label="Open compatibility and feedback" title="Open a document to review compatibility">Feedback <span id="issues-count" class="toolbar-count" hidden>0</span></button>
           <div class="toolbar-spacer"></div>
           <label class="toolbar-field"><span>Base map</span><div id="baselayer-switcher"></div></label>
           <details class="toolbar-menu">
@@ -61,6 +62,7 @@
           <button id="basemap-blank" class="button button-secondary button-compact" type="button">Use Blank</button>
         </div>
         <div id="map" aria-label="Map">
+        <section id="measurement-panel" hidden aria-label="Measurement tool"></section>
         <div id="map-legends" aria-live="polite"></div>
         <div id="map-overlay" hidden>
           <div class="loading-card" role="status"><div class="spinner"></div><span id="loading-message">Loading map data…</span></div>

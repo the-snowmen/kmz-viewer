@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kml:kml xmlns:kml="http://www.opengis.net/kml/2.2" xmlns:gx="http://www.google.com/kml/ext/2.2">
+  <kml:Document id="vendor-export">
+    <kml:name>Representative vendor export</kml:name>
+    <kml:Schema id="asset-schema" name="assets">
+      <kml:SimpleField name="asset_id" type="string"/>
+      <kml:SimpleField name="condition" type="string"/>
+    </kml:Schema>
+    <kml:Style id="normal-site">
+      <kml:IconStyle>
+        <kml:scale>0.9</kml:scale>
+        <kml:Icon><kml:href>icons/site pin.png</kml:href></kml:Icon>
+        <kml:hotSpot x="0.5" y="0" xunits="fraction" yunits="fraction"/>
+      </kml:IconStyle>
+    </kml:Style>
+    <kml:Style id="highlight-site">
+      <kml:IconStyle><kml:scale>1.2</kml:scale><kml:Icon><kml:href>icons/site pin.png</kml:href></kml:Icon></kml:IconStyle>
+    </kml:Style>
+    <kml:StyleMap id="site-map">
+      <kml:Pair><kml:key>normal</kml:key><kml:styleUrl>#normal-site</kml:styleUrl></kml:Pair>
+      <kml:Pair><kml:key>highlight</kml:key><kml:styleUrl>#highlight-site</kml:styleUrl></kml:Pair>
+    </kml:StyleMap>
+    <kml:Folder id="field-assets">
+      <kml:name>Field assets</kml:name>
+      <kml:Placemark id="schema-site">
+        <kml:name>Pump &amp; Valve 12</kml:name>
+        <kml:description><![CDATA[<p>Exported <strong>field note</strong>.</p>]]></kml:description>
+        <kml:styleUrl>#site-map</kml:styleUrl>
+        <kml:ExtendedData>
+          <kml:SchemaData schemaUrl="#asset-schema">
+            <kml:SimpleData name="asset_id">A-0012</kml:SimpleData>
+            <kml:SimpleData name="condition">Needs inspection</kml:SimpleData>
+          </kml:SchemaData>
+        </kml:ExtendedData>
+        <kml:Point><kml:coordinates>-96.8000,32.7800,145.5</kml:coordinates></kml:Point>
+      </kml:Placemark>
+      <kml:Placemark id="parcel-with-hole">
+        <kml:name>Parcel with exclusion</kml:name>
+        <kml:Polygon>
+          <kml:outerBoundaryIs><kml:LinearRing><kml:coordinates>-96.81,32.77 -96.78,32.77 -96.78,32.80 -96.81,32.80 -96.81,32.77</kml:coordinates></kml:LinearRing></kml:outerBoundaryIs>
+          <kml:innerBoundaryIs><kml:LinearRing><kml:coordinates>-96.80,32.78 -96.79,32.78 -96.79,32.79 -96.80,32.79 -96.80,32.78</kml:coordinates></kml:LinearRing></kml:innerBoundaryIs>
+        </kml:Polygon>
+      </kml:Placemark>
+      <kml:Placemark id="mixed-inspection">
+        <kml:name>Inspection route and start</kml:name>
+        <kml:MultiGeometry>
+          <kml:Point><kml:coordinates>-96.82,32.76</kml:coordinates></kml:Point>
+          <kml:LineString><kml:coordinates>-96.82,32.76 -96.79,32.775 -96.77,32.79</kml:coordinates></kml:LineString>
+        </kml:MultiGeometry>
+      </kml:Placemark>
+      <kml:GroundOverlay id="field-overlay">
+        <kml:name>Field image</kml:name>
+        <kml:Icon><kml:href>overlays/field image.png</kml:href></kml:Icon>
+        <kml:LatLonBox><kml:north>32.81</kml:north><kml:south>32.75</kml:south><kml:east>-96.76</kml:east><kml:west>-96.83</kml:west></kml:LatLonBox>
+      </kml:GroundOverlay>
+    </kml:Folder>
+  </kml:Document>
+</kml:kml>

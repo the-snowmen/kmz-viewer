@@ -11,6 +11,7 @@ describe('AboutPanel', () => {
     expect(root.textContent).toContain('Supported');
     expect(root.textContent).toContain('Not supported');
     expect(root.textContent).toContain('not a full replacement');
+    expect(root.textContent).toContain('temporary distance/area measurement');
     expect(root.textContent).toContain(`Version ${APP_VERSION}`);
     expect(root.textContent).toContain('What’s new');
     expect(root.textContent).toContain('First public beta');

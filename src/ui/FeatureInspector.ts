@@ -1,5 +1,8 @@
 import type { Geometry, PlacemarkNode, Position } from '../model/types.ts';
+import { measureGeometry } from '../model/geometryMeasurements.ts';
 import { clear, el } from './dom.ts';
+import { formatArea, formatDistance } from './formatMeasurements.ts';
+import { buildDescriptionHtml } from './Popup.ts';
 
 export interface FeatureInspectorCallbacks {
   onClose: () => void;
@@ -18,7 +21,9 @@ export class FeatureInspector {
     const previous = index > 0 ? orderedFeatureIds[index - 1] : undefined;
     const next = index >= 0 && index < orderedFeatureIds.length - 1 ? orderedFeatureIds[index + 1] : undefined;
     const geometry = summarizeGeometry(node.geometry);
+    const measurements = measureGeometry(node.geometry);
     const attributes = Object.entries(node.extendedData ?? {});
+    const descriptionHtml = buildDescriptionHtml(node);
 
     const previousButton = iconButton('Previous feature', '‹', () => previous && this.callbacks.onNavigate(previous));
     previousButton.disabled = !previous;
@@ -51,6 +56,15 @@ export class FeatureInspector {
           : `${formatNumber(geometry.altitudeMin)} – ${formatNumber(geometry.altitudeMax)}`),
       );
     }
+    if (measurements.lineLengthMeters > 0) {
+      summary.append(el('dt', {}, 'Length'), el('dd', {}, formatDistance(measurements.lineLengthMeters)));
+    }
+    if (measurements.perimeterMeters > 0) {
+      summary.append(el('dt', {}, 'Perimeter'), el('dd', {}, formatDistance(measurements.perimeterMeters)));
+    }
+    if (measurements.areaSquareMeters > 0) {
+      summary.append(el('dt', {}, 'Area'), el('dd', {}, formatArea(measurements.areaSquareMeters)));
+    }
 
     const preview = el('div', { class: 'inspector-coordinate-preview' });
     preview.append(el('span', { class: 'inspector-crs' }, 'EPSG:4326 · lon, lat, alt (m)'));
@@ -76,7 +90,16 @@ export class FeatureInspector {
       attributeSection.append(list);
     }
 
-    this.container.append(header, summary, preview, actions, attributeSection);
+    const descriptionSection = el('section', { class: 'inspector-description' }, el('h4', {}, 'Description'));
+    if (descriptionHtml) {
+      const content = el('div', { class: 'inspector-description-content' });
+      content.innerHTML = descriptionHtml;
+      descriptionSection.append(content);
+    }
+
+    this.container.append(header, summary, preview, actions);
+    if (descriptionHtml) this.container.append(descriptionSection);
+    this.container.append(attributeSection);
   }
 
   clear(): void {

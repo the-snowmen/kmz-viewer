@@ -13,7 +13,8 @@ Open a `.kmz` or `.kml` file and explore it without an account or server. File p
 - 🛰️ **Connected basemaps + offline fallback** — satellite imagery, OSM streets, Carto light/dark, and a blank base layer for reliable local-file viewing without a network.
 - 🖼️ **Ground overlays & legends** — georeferenced images draped on the map (with rotation support), plus KML `ScreenOverlay` image legends and a generated style fallback.
 - 💬 **Description balloons** — click a placemark for its popup; HTML is sanitized (DOMPurify) since KML is untrusted input.
-- 🔍 **Feature inspector** — selected placemarks get a structured sidebar view with source document, geometry statistics, coordinates, ExtendedData, copy actions, zoom, and previous/next navigation.
+- 🔍 **Feature inspector** — selected placemarks get a structured sidebar view with source document, geodesic length/area statistics, coordinates, ExtendedData, copy actions, zoom, and previous/next navigation.
+- 📏 **Distance & area measurement** — draw temporary measurements directly on the map with live geodesic distance, perimeter, and area results; source files are never changed.
 - 📦 **KMZ archives** — unzipped in-browser (fflate); icons and overlay images resolve from the archive.
 - 🔎 **Filter & keyboard nav** — type to filter the Places tree (matches keep their folder path); full keyboard navigation (arrows to move, →/← to expand/collapse, Space to toggle, Enter to fly-to).
 - 💾 **Remembers your setup** — base map and label/cluster toggles persist across sessions; a loading spinner and toasts give clear feedback.
@@ -98,6 +99,8 @@ The manual Windows performance workflow runs the 100,000-point browser gate on a
 The in-app **Preferences → About & compatibility** panel lists supported and intentionally unsupported capabilities. When a document produces warnings, the **Issues** button provides a privacy-safe diagnostic report without coordinates or ExtendedData values.
 
 The current version and user-facing release notes are available in **Preferences → About & compatibility → What’s new** and in [CHANGELOG.md](CHANGELOG.md).
+
+The **Feedback** panel is available for every loaded document, including files with no automated warnings. Compare the result with the source application, copy the privacy-safe diagnostics, and report styling, placement, missing-feature, or performance differences. Confirmed cases should be reduced to synthetic or explicitly redacted regression fixtures in `tests/corpus/`; original private files are never added to the repository.
 
 [Report a KML/KMZ compatibility issue](https://github.com/the-snowmen/kmz-viewer/issues/new?template=kml-compatibility.yml). Do not upload private source files; attach only a minimal redacted sample when necessary.
 

@@ -1,6 +1,6 @@
 {
   "name": "kmz-viewer",
-  "version": "0.1.0-beta.1",
+  "version": "0.1.0-beta.2",
   "description": "Private, local-first KML/KMZ viewer for everyday 2D file exploration",
   "type": "module",
   "license": "MIT",

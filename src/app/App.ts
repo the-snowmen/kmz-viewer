@@ -17,6 +17,7 @@ import { ViewOptions } from '../ui/ViewOptions.ts';
 import { FeatureInspector } from '../ui/FeatureInspector.ts';
 import { CompatibilityPanel } from '../ui/CompatibilityPanel.ts';
 import { AboutPanel } from '../ui/AboutPanel.ts';
+import { MeasurementPanel } from '../ui/MeasurementPanel.ts';
 import { LARGE_POINT_THRESHOLD, MAX_RENDERABLE_FEATURES } from '../model/statistics.ts';
 import {
   initialOpenPath,
@@ -53,6 +54,8 @@ export interface AppElements {
   demoButton: HTMLElement;
   fitAllButton: HTMLElement;
   openTableButton: HTMLElement;
+  measureButton: HTMLButtonElement;
+  measurementPanel: HTMLElement;
   issuesButton: HTMLButtonElement;
   issuesCount: HTMLElement;
   attributeTable: HTMLElement;
@@ -82,6 +85,7 @@ export class App {
   private featureInspector!: FeatureInspector;
   private compatibility!: CompatibilityPanel;
   private about!: AboutPanel;
+  private measurement!: MeasurementPanel;
   private readonly documents: OpenDocument[] = [];
   private activeDocumentId: string | null = null;
   private combinedDocument: KmlDocument | null = null;
@@ -161,6 +165,16 @@ export class App {
         this.updatePrefs({ cluster: value });
       },
     }, { labels: this.prefs.labels, cluster: this.prefs.cluster });
+    this.measurement = new MeasurementPanel(this.els.measurementPanel, this.els.measureButton, {
+      onModeChange: (mode) => {
+        this.adapter.setMeasurementMode(mode);
+        if (mode) this.announce(`${mode === 'distance' ? 'Distance' : 'Area'} measurement started`);
+      },
+      onUndo: () => this.adapter.undoMeasurement(),
+      onFinish: () => this.adapter.finishMeasurement(),
+      onClear: () => this.adapter.clearMeasurement(),
+    });
+    this.adapter.onMeasurementChange((state) => this.measurement.render(state));
 
     this.adapter.onFeatureClick((event) => {
       const hits = event.featureIds.flatMap((featureId) => {
@@ -526,7 +540,11 @@ export class App {
   private openFeature(featureId: string, lngLat: import('../model/types.ts').Position): void {
     this.selectFeature(featureId, false);
     const node = this.combinedDocument?.nodeIndex.get(featureId);
-    if (node?.kind === 'placemark') this.adapter.showPopup(lngLat, buildPopupHtml(node));
+    const sidebarUnavailable = document.body.classList.contains('sidebar-collapsed')
+      || window.matchMedia('(max-width: 720px)').matches;
+    if (node?.kind === 'placemark' && sidebarUnavailable) {
+      this.adapter.showPopup(lngLat, buildPopupHtml(node));
+    }
   }
 
   private activeDocument(): OpenDocument | undefined {

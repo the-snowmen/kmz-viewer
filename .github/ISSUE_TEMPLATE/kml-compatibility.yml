@@ -6,7 +6,20 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks for helping improve KMZ Viewer. **Do not upload confidential files.** Share only a minimal, redacted sample if needed.
+        Thanks for testing a real-world file. **Do not upload confidential files.** Share only a minimal, redacted sample if needed.
+  - type: dropdown
+    id: problem
+    attributes:
+      label: What kind of problem did you notice?
+      options:
+        - File would not open
+        - Features or folders were missing
+        - Styling, icons, labels, or overlays looked wrong
+        - Geometry appeared in the wrong place or shape
+        - Performance or responsiveness problem
+        - Other compatibility difference
+    validations:
+      required: true
   - type: dropdown
     id: format
     attributes:
@@ -14,6 +27,12 @@ body:
       options: [KML, KMZ]
     validations:
       required: true
+  - type: input
+    id: exporter
+    attributes:
+      label: Source application or exporter
+      description: Where the file came from, if known
+      placeholder: Google Earth Pro, ArcGIS Pro, QGIS, vendor portal, unknown
   - type: input
     id: environment
     attributes:
@@ -25,7 +44,7 @@ body:
     id: observed
     attributes:
       label: What happened?
-      description: Include any message shown in the Issues panel.
+      description: Include any message shown in the Feedback panel and what you compared the viewer against.
     validations:
       required: true
   - type: textarea
@@ -38,7 +57,7 @@ body:
     id: diagnostics
     attributes:
       label: Privacy-safe diagnostic report
-      description: Paste the report copied from the Issues panel. It excludes coordinates and feature attributes.
+      description: Paste the report copied from the Feedback panel. It excludes coordinates and feature attributes.
       render: text
   - type: textarea
     id: sample

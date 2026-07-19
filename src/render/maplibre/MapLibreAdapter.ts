@@ -22,10 +22,15 @@ import { documentToGeoJSON, type DocumentGeoJSON } from './toGeoJSON.ts';
 import { overlayCorners } from './groundOverlay.ts';
 import { IconManager } from './icons.ts';
 import { LARGE_POINT_THRESHOLD } from '../../model/statistics.ts';
+import { MeasurementSession, type MeasurementMode, type MeasurementState } from '../../model/measurement.ts';
 
 const CLUSTER_MAX_ZOOM = 14;
 const CLUSTER_RADIUS = 50;
 const POINT_SOURCE_BATCH_SIZE = 10_000;
+const MEASUREMENT_SOURCE = 'kv-measurement-src';
+const MEASUREMENT_FILL_LAYER = 'kv-measurement-fill';
+const MEASUREMENT_LINE_LAYER = 'kv-measurement-line';
+const MEASUREMENT_POINT_LAYER = 'kv-measurement-points';
 // Single font available on the openmaptiles glyph server (see baseLayers.ts).
 // A multi-font stack is requested comma-joined and that server returns an HTML
 // page for unknown combined stacks, which MapLibre fails to parse as glyph PBF.
@@ -82,6 +87,8 @@ export class MapLibreAdapter implements RendererAdapter {
   private selectedFeatureId: string | null = null;
   private readonly featureSources = new Map<string, string[]>();
   private readonly featureRenderIds = new Map<string, number>();
+  private readonly measurement = new MeasurementSession();
+  private measurementCb: ((state: MeasurementState) => void) | null = null;
 
   async init(container: HTMLElement, opts: { initialBaseLayerId: string }): Promise<void> {
     this.currentBaseId = opts.initialBaseLayerId;
@@ -122,7 +129,7 @@ export class MapLibreAdapter implements RendererAdapter {
       this.emitBaseStatus({ state: 'ready', layerId: this.currentBaseId });
     });
 
-    this.map.on('click', (e) => this.handleClick(e));
+    this.map.on('click', (e) => this.handleMapClick(e));
     this.emitBaseStatus({ state: 'loading', layerId: this.currentBaseId });
   }
 
@@ -188,6 +195,7 @@ export class MapLibreAdapter implements RendererAdapter {
     this.featureRenderIds.clear();
     this.precomputeLookups(doc);
     this.applyFilters();
+    await this.ensureMeasurementLayers();
   }
 
   clearDocument(): void {
@@ -286,7 +294,6 @@ export class MapLibreAdapter implements RendererAdapter {
   }
 
   private async rebuild(): Promise<void> {
-    if (this.groups.size === 0) return;
     for (const marker of this.pointMarkers.values()) marker.remove();
     this.pointMarkers.clear();
     this.icons = new IconManager(this.map);
@@ -295,6 +302,7 @@ export class MapLibreAdapter implements RendererAdapter {
       await this.addGroup(group);
     }
     this.applyFilters();
+    await this.ensureMeasurementLayers();
   }
 
   /** Toggle placemark name labels. */
@@ -325,10 +333,35 @@ export class MapLibreAdapter implements RendererAdapter {
       await this.addGroup(group);
     }
     this.applyFilters();
+    await this.ensureMeasurementLayers();
   }
 
   onFeatureClick(cb: (e: FeatureClickEvent) => void): void {
     this.clickCb = cb;
+  }
+
+  setMeasurementMode(mode: MeasurementMode | null): void {
+    const state = this.measurement.setMode(mode);
+    this.popup?.remove();
+    this.map.getCanvas().style.cursor = mode ? 'crosshair' : '';
+    void this.ensureMeasurementLayers().then(() => this.renderMeasurement(this.measurement.state));
+    this.measurementCb?.(state);
+  }
+
+  undoMeasurement(): void {
+    this.updateMeasurement(this.measurement.undo());
+  }
+
+  finishMeasurement(): void {
+    this.updateMeasurement(this.measurement.finish());
+  }
+
+  clearMeasurement(): void {
+    this.updateMeasurement(this.measurement.clear());
+  }
+
+  onMeasurementChange(cb: (state: MeasurementState) => void): void {
+    this.measurementCb = cb;
   }
 
   showPopup(lngLat: Position, contentHtml: string): void {
@@ -434,6 +467,14 @@ export class MapLibreAdapter implements RendererAdapter {
     for (const [featureId, marker] of this.pointMarkers) marker.getElement().hidden = this.hidden.has(featureId);
   }
 
+  private handleMapClick(e: maplibregl.MapMouseEvent): void {
+    if (this.measurement.state.mode) {
+      this.addMeasurementPoint([e.lngLat.lng, e.lngLat.lat]);
+      return;
+    }
+    this.handleClick(e);
+  }
+
   private handleClick(e: maplibregl.MapMouseEvent): void {
     if (!this.clickCb) return;
     const layers = [...this.interactiveLayers].filter((layer) => this.map.getLayer(layer));
@@ -449,6 +490,60 @@ export class MapLibreAdapter implements RendererAdapter {
     const featureIds = [...new Set(features.map((feature) => feature.properties?.featureId as string | undefined).filter((id): id is string => Boolean(id)))];
     if (featureIds.length === 0) return;
     this.clickCb({ featureIds, lngLat: [e.lngLat.lng, e.lngLat.lat] });
+  }
+
+  private addMeasurementPoint(position: Position): void {
+    this.updateMeasurement(this.measurement.add(position));
+  }
+
+  private updateMeasurement(state: MeasurementState): void {
+    this.renderMeasurement(state);
+    this.measurementCb?.(state);
+  }
+
+  private renderMeasurement(state: MeasurementState): void {
+    const source = this.map.getSource(MEASUREMENT_SOURCE) as GeoJSONSource | undefined;
+    if (source) source.setData(measurementGeoJSON(state));
+  }
+
+  private async ensureMeasurementLayers(): Promise<void> {
+    if (!this.map || !this.measurement.state.mode) return;
+    await this.ready();
+    if (!this.measurement.state.mode) return;
+    if (this.map.getSource(MEASUREMENT_SOURCE)) {
+      for (const layer of [MEASUREMENT_FILL_LAYER, MEASUREMENT_LINE_LAYER, MEASUREMENT_POINT_LAYER]) {
+        if (this.map.getLayer(layer)) this.map.moveLayer(layer);
+      }
+      return;
+    }
+    this.map.addSource(MEASUREMENT_SOURCE, { type: 'geojson', data: measurementGeoJSON(this.measurement.state) });
+    this.map.addLayer({
+      id: MEASUREMENT_FILL_LAYER,
+      type: 'fill',
+      source: MEASUREMENT_SOURCE,
+      filter: ['==', ['geometry-type'], 'Polygon'],
+      paint: { 'fill-color': '#2f8068', 'fill-opacity': 0.2 },
+    });
+    this.map.addLayer({
+      id: MEASUREMENT_LINE_LAYER,
+      type: 'line',
+      source: MEASUREMENT_SOURCE,
+      filter: ['==', ['geometry-type'], 'LineString'],
+      layout: { 'line-cap': 'round', 'line-join': 'round' },
+      paint: { 'line-color': '#176b55', 'line-width': 3, 'line-dasharray': [2, 1] },
+    });
+    this.map.addLayer({
+      id: MEASUREMENT_POINT_LAYER,
+      type: 'circle',
+      source: MEASUREMENT_SOURCE,
+      filter: ['==', ['geometry-type'], 'Point'],
+      paint: {
+        'circle-color': '#ffffff',
+        'circle-radius': 5,
+        'circle-stroke-color': '#176b55',
+        'circle-stroke-width': 3,
+      },
+    });
   }
 
   private handleHover(layer: string, e: maplibregl.MapLayerMouseEvent): void {
@@ -637,9 +732,9 @@ export class MapLibreAdapter implements RendererAdapter {
     this.hoverSources.set(layer, source);
     if (this.interactiveLayers.has(layer)) return;
     this.interactiveLayers.add(layer);
-    this.map.on('mouseenter', layer, () => { this.map.getCanvas().style.cursor = 'pointer'; });
+    this.map.on('mouseenter', layer, () => { this.map.getCanvas().style.cursor = this.measurement.state.mode ? 'crosshair' : 'pointer'; });
     this.map.on('mouseleave', layer, () => {
-      this.map.getCanvas().style.cursor = '';
+      this.map.getCanvas().style.cursor = this.measurement.state.mode ? 'crosshair' : '';
       this.clearHover();
     });
     this.map.on('mousemove', layer, (event) => this.handleHover(layer, event));
@@ -667,6 +762,10 @@ export class MapLibreAdapter implements RendererAdapter {
   }
 
   private handleDomMarkerClick(featureId: string, lngLat: Position): void {
+    if (this.measurement.state.mode) {
+      this.addMeasurementPoint(lngLat);
+      return;
+    }
     if (!this.clickCb) return;
     const point = this.map.project([lngLat[0], lngLat[1]]);
     const layers = [...this.interactiveLayers].filter((layer) => this.map.getLayer(layer));
@@ -825,6 +924,33 @@ function combineFilters(
 ): ExpressionSpecification | null {
   if (first && second) return ['all', first, second];
   return first ?? second;
+}
+
+function measurementGeoJSON(state: MeasurementState): GeoJSON.FeatureCollection {
+  const coordinates = state.coordinates.map((position) => [position[0], position[1]] as [number, number]);
+  const features: GeoJSON.Feature[] = coordinates.map((coordinate, index) => ({
+    type: 'Feature',
+    properties: { vertex: index + 1 },
+    geometry: { type: 'Point', coordinates: coordinate },
+  }));
+  if (coordinates.length >= 2) {
+    const lineCoordinates = state.mode === 'area' && coordinates.length >= 3
+      ? [...coordinates, coordinates[0]!]
+      : coordinates;
+    features.push({
+      type: 'Feature',
+      properties: { finished: state.finished },
+      geometry: { type: 'LineString', coordinates: lineCoordinates },
+    });
+  }
+  if (state.mode === 'area' && coordinates.length >= 3) {
+    features.push({
+      type: 'Feature',
+      properties: { finished: state.finished },
+      geometry: { type: 'Polygon', coordinates: [[...coordinates, coordinates[0]!]] },
+    });
+  }
+  return { type: 'FeatureCollection', features };
 }
 
 function forEachPosition(
