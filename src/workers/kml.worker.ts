@@ -7,13 +7,13 @@ import { documentToGeoJSON } from '../render/maplibre/toGeoJSON.ts';
 import type { KmlWorkerRequest, KmlWorkerResponse } from './protocol.ts';
 
 const scope = self as DedicatedWorkerGlobalScope;
-const cancelled = new Set<number>();
+const canceled = new Set<number>();
 const RENDER_BATCH_SIZE = 5_000;
 
 scope.onmessage = (event: MessageEvent<KmlWorkerRequest>) => {
   const message = event.data;
   if (message.type === 'cancel') {
-    cancelled.add(message.taskId);
+    canceled.add(message.taskId);
     post({ type: 'cancel', taskId: message.taskId });
     return;
   }
@@ -73,7 +73,7 @@ async function load(taskId: number, fileName: string, bytes: Uint8Array): Promis
       post({ type: 'error', taskId, name: (error as Error).name, message: (error as Error).message });
     }
   } finally {
-    cancelled.delete(taskId);
+    canceled.delete(taskId);
   }
 }
 
@@ -108,8 +108,8 @@ function normalize(path: string): string {
 }
 
 function checkCancelled(taskId: number): void {
-  if (!cancelled.has(taskId)) return;
-  const error = new Error('Load cancelled.');
+  if (!canceled.has(taskId)) return;
+  const error = new Error('Load canceled.');
   error.name = 'AbortError';
   throw error;
 }

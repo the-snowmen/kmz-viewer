@@ -1,7 +1,7 @@
 import type { Rgba } from '../model/types.ts';
 
 /**
- * KML colours are hex strings in `aabbggrr` order (alpha, blue, green, red) —
+ * KML colors are hex strings in `aabbggrr` order (alpha, blue, green, red) —
  * the reverse of the familiar CSS `#rrggbbaa`. Convert to an {r,g,b,a} value
  * with channels 0–255 and alpha normalized to 0–1.
  */

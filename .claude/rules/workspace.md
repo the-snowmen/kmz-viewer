@@ -21,7 +21,7 @@ another, and never run git from the parent folder.
 
 ## UI changes start on the Drafting Table
 
-Any change a person would see (layout, a new panel, a control that moves, colours, the
+Any change a person would see (layout, a new panel, a control that moves, colors, the
 wording of a screen) starts as a layout in `../Drafting Table/layouts/`, not as code:
 
 1. Read `../Drafting Table/CLAUDE.md` and `../Drafting Table/README.md`.
@@ -35,9 +35,9 @@ checkout, another computer), say so and ask how to proceed instead of guessing a
 
 ## One look across the apps
 
-`../Drafting Table/tokens/tokens.css` is the source for colours, type, spacing and
+`../Drafting Table/tokens/tokens.css` is the source for colors, type, spacing and
 shape. An app holds a copy and does not edit it. Change the token there first, check
-its `/kit/` page in light and dark, then copy it out. No colour values outside a tokens
+its `/kit/` page in light and dark, then copy it out. No color values outside a tokens
 file.
 
 ## Personal projects only

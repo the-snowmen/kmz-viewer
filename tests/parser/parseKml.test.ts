@@ -16,7 +16,7 @@ describe('parseKml', () => {
     expect(folders.map((f) => f.name)).toEqual(['Points', 'Shapes']);
   });
 
-  it('honours <open> on folders', () => {
+  it('honors <open> on folders', () => {
     const points = doc.nodeIndex.get('doc1')! as FolderNode;
     const pointsFolder = points.children.find((n) => n.name === 'Points') as FolderNode;
     expect(pointsFolder.open).toBe(true);
