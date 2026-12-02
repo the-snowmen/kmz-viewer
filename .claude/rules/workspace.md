@@ -1,0 +1,57 @@
+# Workspace rules
+
+The same file sits in every repo of this workspace. The master copy is in the Drafting
+Table repo (`.claude/rules/workspace.md`); change it there and run that repo's
+`tools/sync-rules.sh`. Do not edit a copy in another repo.
+
+## The workspace
+
+Each app is its own git repo in its own folder, side by side in one parent folder that
+is not a repo. Keep a change inside the repo it belongs to. Never nest one repo in
+another, and never run git from the parent folder.
+
+| Folder | What it is |
+|---|---|
+| `Portfolio Page/` | The map-based portfolio site |
+| `Markout/` | Dig-conflict checker (FastAPI + PostGIS + React) |
+| `KMZ Viewer/` | KML/KMZ viewer (TypeScript, MapLibre, Tauri). Public repo. |
+| `Overture Explorer/` | Draw an area, export Overture data (DuckDB-WASM) |
+| `Prospect Atlas/` | Businesses near a modeled network, Madison (DuckDB-WASM) |
+| `Drafting Table/` | Private local design workbench. Never deployed. |
+
+## UI changes start on the Drafting Table
+
+Any change a person would see (layout, a new panel, a control that moves, colours, the
+wording of a screen) starts as a layout in `../Drafting Table/layouts/`, not as code:
+
+1. Read `../Drafting Table/CLAUDE.md` and `../Drafting Table/README.md`.
+2. Write two or three variants as a layout there; "Today" first when the screen exists.
+3. Give the user the link (`http://127.0.0.1:4170/?layout=<name>`); they pick.
+4. Read the picks from that layout's `layout.json`, then build exactly that in the app.
+
+Skip this only for a fix with one obvious answer (a typo, a broken alignment, a contrast
+bug), or when the user says to skip it. If `../Drafting Table` is not there (a cloud
+checkout, another computer), say so and ask how to proceed instead of guessing a design.
+
+## One look across the apps
+
+`../Drafting Table/tokens/tokens.css` is the source for colours, type, spacing and
+shape. An app holds a copy and does not edit it. Change the token there first, check
+its `/kit/` page in light and dark, then copy it out. No colour values outside a tokens
+file.
+
+## Personal projects only
+
+Everything in this workspace is the owner's personal work. No employer or client names,
+data, designs or code, in any file, comment, sample or commit message. Build from public
+documentation, open-source libraries and the owner's own repos in this workspace. If
+asked to use a private work repository as a reference, do not open its source; say why.
+
+## Working rules
+
+- Commit and push only when asked. Never push a repo the request did not name.
+- Before saying something works, run it: type check, tests, build, then look at it in
+  the browser.
+- Static apps use a relative base path, so one build runs at a domain root or a sub-path.
+- A public repo is read by strangers: nothing private, no local paths that reveal more
+  than a folder name.
