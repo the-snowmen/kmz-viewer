@@ -71,7 +71,7 @@ export interface AppElements {
 }
 
 type AppState = 'empty' | 'loading' | 'loaded' | 'error';
-class CancelledError extends Error {}
+class CanceledError extends Error {}
 
 export class App {
   private readonly adapter: RendererAdapter = new MapLibreAdapter();
@@ -337,7 +337,7 @@ export class App {
   private async loadMaybe(loader: () => Promise<LoadResult | null>, mode: OpenMode): Promise<void> {
     await this.load(async () => {
       const result = await loader();
-      if (!result) throw new CancelledError();
+      if (!result) throw new CanceledError();
       return result;
     }, mode);
   }
@@ -406,7 +406,7 @@ export class App {
       this.collapseSidebarForMobile();
       toast(this.els.toasts, `Loaded ${result.fileName}`, 'success');
     } catch (error) {
-      if (error instanceof CancelledError || (error as Error).name === 'AbortError') return;
+      if (error instanceof CanceledError || (error as Error).name === 'AbortError') return;
       const message = (error as Error).message;
       this.compatibility.renderError(message);
       this.setState(this.documents.length ? 'loaded' : 'error');

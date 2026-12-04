@@ -29,7 +29,7 @@ async function load(taskId: number, fileName: string, bytes: Uint8Array): Promis
     if (isZip(bytes)) {
       post({ type: 'progress', taskId, phase: 'unzip', message: 'Expanding KMZ archive…' });
       const archive = await unzipKmz(bytes);
-      checkCancelled(taskId);
+      checkCanceled(taskId);
       text = archive.rootKml;
       expandedBytes = [...archive.entries.values()].reduce((sum, entry) => sum + entry.byteLength, 0);
       assets = archive.entries;
@@ -39,7 +39,7 @@ async function load(taskId: number, fileName: string, bytes: Uint8Array): Promis
 
     post({ type: 'progress', taskId, phase: 'parse', message: `Parsing ${fileName}…` });
     const document = parseKmlStreaming(text);
-    checkCancelled(taskId);
+    checkCanceled(taskId);
     document.statistics = collectStatistics(document, bytes.byteLength, expandedBytes, Date.now() - started);
     assets = referencedAssets(document, assets);
     post({
@@ -57,12 +57,12 @@ async function load(taskId: number, fileName: string, bytes: Uint8Array): Promis
         continue;
       }
       for (let offset = 0; offset < features.length; offset += RENDER_BATCH_SIZE) {
-        checkCancelled(taskId);
+        checkCanceled(taskId);
         const batch = features.slice(offset, offset + RENDER_BATCH_SIZE);
         post({ type: 'renderBatch', taskId, geometry, count: Math.min(features.length, offset + batch.length), features: batch });
       }
     }
-    checkCancelled(taskId);
+    checkCanceled(taskId);
     const transfer = [...assets.values()].map((entry) => entry.buffer as ArrayBuffer);
     const response: KmlWorkerResponse = { type: 'complete', taskId, document, assets };
     scope.postMessage(response, transfer);
@@ -107,7 +107,7 @@ function normalize(path: string): string {
   return path.replace(/\\/g, '/').replace(/^\.\//, '');
 }
 
-function checkCancelled(taskId: number): void {
+function checkCanceled(taskId: number): void {
   if (!canceled.has(taskId)) return;
   const error = new Error('Load canceled.');
   error.name = 'AbortError';
