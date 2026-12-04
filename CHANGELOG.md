@@ -8,19 +8,20 @@ All notable user-facing changes to KMZ Viewer are recorded here. The in-app copy
 
 - Geodesic length, perimeter, and area statistics in the feature inspector.
 - Temporary interactive distance and area measurement with live results, undo, finish, clear, and responsive controls.
-- A unified selection-details drawer and a compatibility feedback panel for files with or without automated warnings.
-- A documented redacted-fixture intake loop and representative prefixed vendor-export corpus coverage.
+- Details for the selected feature now show below the Places tree, and desktop no longer opens a map popup.
+- Compatibility feedback for every loaded file, with or without warnings.
+- Test files from redacted real-world samples, including exports from other mapping tools.
 
 ## [0.1.0-beta.1] — 2026-07-12
 
 ### Added
 
-- Worker-based KMZ decompression, streaming XML parsing, style resolution, indexing, statistics, progress reporting, and cancellation.
+- Files with up to 100,000 simple features open without freezing the page: unzipping, parsing and styling run in a web worker, with progress and a way to cancel.
 - A performance foundation for 100,000 mostly simple features and up to 2 million coordinates, including clustered points and bounded geometry simplification.
 - Virtualized Places and attribute views with worker-assisted filtering and sorting.
 - Independent MapLibre sources for each open document.
 - Feature inspector, source filename display, large-document status, compatibility diagnostics, and privacy-safe issue reports.
-- Responsive toolbar, mobile drawer, Preferences menu, and accessible About and compatibility information.
+- Reworked the toolbar, the phone layout, and the Preferences menu, and added an About panel listing what is and is not supported.
 - Deterministic compatibility fixtures, browser smoke tests, and Windows performance automation.
 
 ### Changed
