@@ -40,6 +40,23 @@ shape. An app holds a copy and does not edit it. Change the token there first, c
 its `/kit/` page in light and dark, then copy it out. No color values outside a tokens
 file.
 
+## Writing
+
+Everything a person reads is American English in plain words: screen text, docs,
+READMEs, code comments, names in code, commit messages and pull requests.
+
+- American spelling, always: color, center, gray, meter, behavior, organize, analyze,
+  catalog, license (noun and verb), canceled, modeling, traveled. Never colour, centre,
+  grey, metre, behaviour, organise, analyse, catalogue, licence, cancelled, modelling,
+  travelled. A value an outside data schema defines keeps its own spelling (the basemap
+  class `neighbourhood`).
+- Say what the thing does, in the words its user would use. No buzzwords (seamless,
+  robust, powerful, leverage, unlock, empower), no "Explore ..." openers, no rhetorical
+  questions, no lists of three for rhythm.
+- Short sentences. No em dashes in screen text; a period or a colon reads better.
+- A wording pass over an existing app is a UI change: show each change as before and
+  after, and apply only what the user approves.
+
 ## Personal projects only
 
 Everything in this workspace is the owner's personal work. No employer or client names,
