@@ -65,7 +65,7 @@ function reportUncaught(detail: unknown): void {
   const now = Date.now();
   if (now - lastErrorToast < 5000) return;
   lastErrorToast = now;
-  toast(toastsContainer, 'Something went wrong. Check the browser console for details.', 'error');
+  toast(toastsContainer, 'Something went wrong. Reload the page and try again.', 'error');
 }
 window.addEventListener('error', (event) => reportUncaught(event.error ?? event.message));
 window.addEventListener('unhandledrejection', (event) => reportUncaught(event.reason));

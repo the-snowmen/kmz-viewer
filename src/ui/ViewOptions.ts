@@ -16,7 +16,7 @@ export class ViewOptions {
     initial: { labels: boolean; cluster: boolean },
   ) {
     const labels = checkbox('Show labels', initial.labels, cb.onLabelsToggle);
-    const cluster = checkbox('Group nearby points', initial.cluster, cb.onClusterToggle, 'Combines nearby markers to keep large maps responsive.');
+    const cluster = checkbox('Group nearby points', initial.cluster, cb.onClusterToggle, 'Groups nearby markers so large maps stay fast.');
     this.labels = labels.input;
     this.cluster = cluster.input;
     container.append(el('div', { class: 'view-options' }, labels.label, cluster.label));

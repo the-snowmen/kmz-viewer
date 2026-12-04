@@ -44,7 +44,7 @@ export class MeasurementPanel {
       el(
         'header',
         { class: 'measurement-header' },
-        el('div', {}, el('strong', {}, 'Measure'), el('span', {}, 'Temporary · source unchanged')),
+        el('div', {}, el('strong', {}, 'Measure'), el('span', {}, 'Not saved · your file is not changed')),
         el(
           'button',
           {
