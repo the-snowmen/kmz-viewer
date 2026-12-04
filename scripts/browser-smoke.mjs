@@ -3,7 +3,10 @@ import { existsSync } from 'node:fs';
 import { chromium, firefox, webkit } from 'playwright-core';
 
 const PORT = Number(process.env.PORT ?? 4175);
-const URL = `http://127.0.0.1:${PORT}/`;
+// Set SMOKE_URL to check a copy that is already being served (a preview or the
+// live site). Without it, this serves the local build in dist/.
+const REMOTE_URL = process.env.SMOKE_URL;
+const URL = REMOTE_URL ?? `http://127.0.0.1:${PORT}/`;
 const browserName = process.env.BROWSER ?? 'chromium';
 const browserType = { chromium, firefox, webkit }[browserName];
 if (!browserType) throw new Error(`Unsupported BROWSER=${browserName}`);
@@ -11,8 +14,10 @@ if (!browserType) throw new Error(`Unsupported BROWSER=${browserName}`);
 let server;
 let browser;
 try {
-  server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--host', '127.0.0.1', '--port', String(PORT)], { cwd: process.cwd(), stdio: ['ignore', 'pipe', 'pipe'] });
-  await waitForServer(URL);
+  if (!REMOTE_URL) {
+    server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--host', '127.0.0.1', '--port', String(PORT)], { cwd: process.cwd(), stdio: ['ignore', 'pipe', 'pipe'] });
+    await waitForServer(URL);
+  }
   const executablePath = process.env.BROWSER_PATH ?? (browserName === 'chromium' ? systemChromePath() : undefined);
   // Headless Firefox blocklists WebGL on GPU-less CI runners; force software
   // WebGL so MapLibre can create a context (Chromium/WebKit already do this).
@@ -71,7 +76,7 @@ try {
     if (errors.length) throw new Error(`${viewport.name}: ${errors.join('; ')}`);
     await context.close();
   }
-  console.log(`${browserName}: desktop and mobile smoke checks passed`);
+  console.log(`${browserName}: desktop and mobile smoke checks passed${REMOTE_URL ? ` at ${REMOTE_URL}` : ''}`);
 } finally {
   await browser?.close();
   server?.kill('SIGTERM');

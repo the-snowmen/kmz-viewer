@@ -135,13 +135,23 @@ the working tree, so commit or stash other changes first. Skip it once with
 
 ## Deploy
 
-Pushing to `main` deploys to two places:
+Work happens on `dev`. A release is cut to `main`, tagged, and deployed from a
+developer's computer:
 
-- **Cloudflare Workers** at <https://kmz.mikehuang.dev>. Cloudflare runs
-  `npm run build` and serves `dist/` with the settings in `wrangler.jsonc`.
-  Other branches get their own preview URL.
-- **GitHub Pages** at <https://the-snowmen.github.io/kmz-viewer/>, as a mirror,
-  through `.github/workflows/deploy.yml`.
+```bash
+npm run release:prepare -- 0.2.0   # set the version, check, commit, push dev
+npm run release:cut                # merge to main, tag, build, upload (not live)
+npm run release:deploy             # make it live
+```
+
+[docs/release.md](docs/release.md) has every step, the first release, and how
+to go back to the previous version.
+
+- **Cloudflare Workers** serves <https://kmz.mikehuang.dev> with the settings
+  in `wrangler.jsonc`. <https://kmz.mikehuang.dev/version.json> says which
+  build is live.
+- **GitHub Pages** at <https://the-snowmen.github.io/kmz-viewer/> is a mirror.
+  `.github/workflows/deploy.yml` updates it when `main` moves.
 
 The build uses a relative base path (`./`), so the same `dist/` works at a
 domain root, under `/kmz-viewer/`, and in the desktop app.

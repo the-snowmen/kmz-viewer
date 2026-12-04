@@ -1,4 +1,5 @@
-export const APP_VERSION = '0.1.0-beta.2';
+// The build fills this in from package.json (see vite.config.ts).
+export const APP_VERSION: string = __APP_VERSION__;
 
 export interface ReleaseNote {
   version: string;
@@ -9,7 +10,7 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
-    version: APP_VERSION,
+    version: '0.1.0-beta.2',
     date: '2026-07-18',
     title: 'Measurement and compatibility feedback',
     changes: [

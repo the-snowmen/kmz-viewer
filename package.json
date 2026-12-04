@@ -32,6 +32,10 @@
     "typecheck": "tsc --noEmit",
     "ci": "npm run lint && npm run test && npm run build && node scripts/browser-smoke.mjs",
     "prepare": "node scripts/install-hooks.mjs",
+    "release:prepare": "node scripts/release.mjs prepare",
+    "release:cut": "node scripts/release.mjs cut",
+    "release:deploy": "node scripts/release.mjs deploy",
+    "release:verify": "node scripts/release.mjs verify",
     "tauri": "tauri",
     "tauri:dev": "tauri dev",
     "tauri:build": "tauri build"
@@ -46,6 +50,7 @@
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2.1.0",
+    "@types/node": "^22.20.7",
     "@typescript-eslint/eslint-plugin": "^8.18.0",
     "@typescript-eslint/parser": "^8.18.0",
     "cross-env": "^7.0.3",
@@ -55,6 +60,7 @@
     "prettier": "^3.4.2",
     "typescript": "^5.7.2",
     "vite": "^5.4.11",
-    "vitest": "^2.1.8"
+    "vitest": "^2.1.8",
+    "wrangler": "4.171.0"
   }
 }

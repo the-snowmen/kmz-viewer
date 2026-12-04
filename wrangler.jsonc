@@ -1,7 +1,15 @@
 {
   // Cloudflare Workers serves the static build at https://kmz.mikehuang.dev.
-  "name": "kmz-viewer", // must match the project name in the Cloudflare dashboard
+  // Releases are uploaded from a developer's computer: see docs/release.md.
+  "name": "kmz-viewer",
   "compatibility_date": "2026-12-04",
+  "routes": [{ "pattern": "kmz.mikehuang.dev", "custom_domain": true }],
+  // The live site answers only at the domain above, not at a workers.dev address.
+  "workers_dev": false,
+  // Each uploaded version still gets its own preview address, so a release
+  // can be checked before it goes live.
+  "preview_urls": true,
+  "send_metrics": false,
   "assets": {
     "directory": "./dist",
     // The app has no URL routes (only ?src=), so a missing file is a real 404.
