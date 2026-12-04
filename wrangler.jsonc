@@ -1,0 +1,10 @@
+{
+  // Cloudflare Workers serves the static build at https://kmz.mikehuang.dev.
+  "name": "kmz-viewer", // must match the project name in the Cloudflare dashboard
+  "compatibility_date": "2026-12-04",
+  "assets": {
+    "directory": "./dist",
+    // The app has no URL routes (only ?src=), so a missing file is a real 404.
+    "not_found_handling": "none"
+  }
+}

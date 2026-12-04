@@ -6,7 +6,7 @@ import { chromium } from 'playwright-core';
 
 const FEATURE_COUNT = 100_000;
 const PORT = 4174;
-const URL = `http://127.0.0.1:${PORT}/kmz-viewer/`;
+const URL = `http://127.0.0.1:${PORT}/`;
 const CHROME = process.env.CHROME_PATH ?? systemChromePath();
 const fixturePath = join(tmpdir(), `kmz-viewer-${FEATURE_COUNT}-points.kml`);
 

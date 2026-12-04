@@ -49,11 +49,14 @@ npm run ci         # everything above, then the browser smoke test
 
 Checks run on your own machine, not in GitHub Actions. `npm install` turns on a git pre-push hook (`.githooks/pre-push`) that runs `npm run ci` before every push and stops the push if anything fails. It checks the working tree, so commit or stash other changes first. To skip it once: `git push --no-verify`.
 
-## Deploy (GitHub Pages)
+## Deploy
 
-Pushing to `main` triggers `.github/workflows/deploy.yml`, which builds and publishes `dist/` to Pages. The site is fully static. Enable Pages → "GitHub Actions" in the repo settings once.
+Pushing to `main` deploys to two places:
 
-The Vite `base` path defaults to `/kmz-viewer/` (project Pages); override with `VITE_BASE=/` for a custom domain or the desktop build.
+- **Cloudflare Workers** at <https://kmz.mikehuang.dev>. Cloudflare builds the repo with `npm run build` and serves `dist/` using the settings in `wrangler.jsonc`. Other branches get their own preview URL.
+- **GitHub Pages** at <https://the-snowmen.github.io/kmz-viewer/>, through `.github/workflows/deploy.yml`, as a mirror.
+
+The Vite `base` path is relative (`./`), so the same build works at a domain root, under `/kmz-viewer/`, and in the desktop app.
 
 ## Privacy and security
 
@@ -69,7 +72,7 @@ The desktop build is a thin [Tauri](https://tauri.app) shell that serves the sam
 ```bash
 # Prerequisites: Rust toolchain + your platform's WebView deps (see tauri.app/start/prerequisites)
 npm run tauri:dev     # run the desktop app against the Vite dev server
-npm run tauri:build   # produce a standalone installable (built with VITE_BASE=/)
+npm run tauri:build   # produce a standalone installable
 ```
 
 Icons live in `src-tauri/icons/` (regenerate from a source PNG with `npm run tauri icon <path>`).

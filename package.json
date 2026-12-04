@@ -33,8 +33,8 @@
     "ci": "npm run lint && npm run test && npm run build && node scripts/browser-smoke.mjs",
     "prepare": "node scripts/install-hooks.mjs",
     "tauri": "tauri",
-    "tauri:dev": "cross-env VITE_BASE=/ tauri dev",
-    "tauri:build": "cross-env VITE_BASE=/ tauri build"
+    "tauri:dev": "tauri dev",
+    "tauri:build": "tauri build"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.1.1",
