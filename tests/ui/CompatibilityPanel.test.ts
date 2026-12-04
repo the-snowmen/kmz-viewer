@@ -33,7 +33,7 @@ describe('CompatibilityPanel', () => {
     panel.renderError('KMZ expands beyond the 500 MB safety limit.');
     panel.open();
     expect(root.textContent).toContain('Security limit');
-    expect(root.textContent).toContain('Reduce the file or archive size');
+    expect(root.textContent).toContain('Split the file or remove content');
   });
 
   it('supports feedback when automated checks find no issues', () => {
@@ -50,7 +50,7 @@ describe('CompatibilityPanel', () => {
     expect(button.disabled).toBe(false);
     expect(count.hidden).toBe(true);
     panel.open();
-    expect(root.textContent).toContain('No automated issues detected');
+    expect(root.textContent).toContain('No problems found');
     expect(root.textContent).toContain('Report display problem');
     (root.querySelector('.compatibility-actions button') as HTMLButtonElement).click();
     expect(onCopy.mock.calls[0]?.[0]).toContain('Issues: none detected automatically');

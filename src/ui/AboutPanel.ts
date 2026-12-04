@@ -28,17 +28,17 @@ export class AboutPanel {
     clear(this.dialog);
     this.dialog.append(
       el('header', { class: 'dialog-header' },
-        el('div', {}, el('span', { class: 'release-badge' }, 'Viewer beta'), el('h2', { id: 'about-title' }, 'About KMZ Viewer'), el('p', {}, `Version ${APP_VERSION} · A private, local-first viewer for inspecting KML and KMZ files.`)),
+        el('div', {}, el('span', { class: 'release-badge' }, 'Viewer beta'), el('h2', { id: 'about-title' }, 'About KMZ Viewer'), el('p', {}, `Version ${APP_VERSION} · Shows KML and KMZ files in your browser. Nothing is uploaded.`)),
         el('button', { type: 'button', class: 'icon-button', 'aria-label': 'Close about', onclick: () => this.close() }, '×'),
       ),
       el('div', { class: 'about-content' },
-        el('p', { class: 'about-positioning' }, 'KMZ Viewer covers everyday 2D file viewing. It is not a full replacement for Google Earth Pro’s globe, authoring, imagery, or tour tools.'),
+        el('p', { class: 'about-positioning' }, 'KMZ Viewer shows KML and KMZ files on a flat 2D map. It does not replace Google Earth Pro’s 3D globe, editing, imagery history, or tours.'),
         capabilityList('Supported', [
           'Local KML/KMZ files and multiple open documents',
           'Points, paths, polygons, MultiGeometry, styles, icons, and overlays',
           'Places hierarchy, attributes, search, selection, and clustering',
-          'Geodesic geometry statistics and temporary distance/area measurement',
-          'Up to 100,000 mostly simple features with bounded degradation',
+          'Length and area of lines and polygons, and a tool to measure distance and area',
+          'Files with up to 100,000 features, mostly points or simple shapes',
         ], 'supported'),
         capabilityList('Not supported', [
           '3D terrain, COLLADA Models, Street View, or historical imagery',

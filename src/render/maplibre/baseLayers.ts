@@ -9,7 +9,7 @@ import type { BaseLayerDef } from '../RendererAdapter.ts';
 interface BaseLayerSpec extends BaseLayerDef {
   tiles?: string[];
   maxzoom?: number;
-  /** A flat background colour instead of tiles (blank base). */
+  /** A flat background color instead of tiles (blank base). */
   background?: string;
 }
 

@@ -28,9 +28,6 @@ jobs:
       - run: npm run test
       - name: Build
         run: npm run build
-        env:
-          # Project Pages is served from /<repo>/ — match the repo name.
-          VITE_BASE: /kmz-viewer/
       - uses: actions/upload-pages-artifact@v3
         with:
           path: ./dist

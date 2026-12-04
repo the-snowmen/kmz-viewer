@@ -8,7 +8,7 @@ type Corner = [number, number];
  * MapLibre expects: top-left, top-right, bottom-right, bottom-left.
  *
  * MapLibre image sources cannot rotate natively, so a non-zero <rotation> is
- * approximated by rotating the corners about the box centre. KML rotation is
+ * approximated by rotating the corners about the box center. KML rotation is
  * counter-clockwise degrees. This is a good approximation for small boxes; it
  * distorts for large or steeply-rotated boxes near the poles (documented
  * limitation).

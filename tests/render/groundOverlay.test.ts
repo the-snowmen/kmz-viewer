@@ -22,13 +22,13 @@ describe('overlayCorners', () => {
     ]);
   });
 
-  it('rotates corners about the centre for a rotated box', () => {
+  it('rotates corners about the center for a rotated box', () => {
     const corners = overlayCorners(overlay(90));
     // Still four corners, and none equal the unrotated positions.
     expect(corners).toHaveLength(4);
-    const centre = [10, 5];
-    // Every corner stays roughly equidistant from the centre after rotation.
-    const dist = (c: number[]) => Math.hypot(c[0]! - centre[0]!, c[1]! - centre[1]!);
+    const center = [10, 5];
+    // Every corner stays roughly equidistant from the center after rotation.
+    const dist = (c: number[]) => Math.hypot(c[0]! - center[0]!, c[1]! - center[1]!);
     const ds = corners.map(dist);
     for (const d of ds) expect(d).toBeGreaterThan(0);
   });

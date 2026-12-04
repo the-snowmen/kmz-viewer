@@ -15,8 +15,8 @@ export const RELEASE_NOTES: ReleaseNote[] = [
     changes: [
       'Added geodesic length, perimeter, and area statistics for selected line and polygon features.',
       'Added temporary distance and area measurement with live results, undo, finish, clear, and responsive controls.',
-      'Unified selected-feature details below the Places tree and removed redundant desktop map popups.',
-      'Added compatibility feedback for every loaded file and expanded the privacy-safe, redacted corpus workflow.',
+      'Details for the selected feature now show below the Places tree, and desktop no longer opens a map popup.',
+      'Added compatibility feedback for every loaded file.',
     ],
   },
   {
@@ -24,10 +24,10 @@ export const RELEASE_NOTES: ReleaseNote[] = [
     date: '2026-07-12',
     title: 'First public beta',
     changes: [
-      'Added a worker-based streaming KML/KMZ pipeline designed for 100,000 mostly simple features.',
+      'Files with up to 100,000 simple features open without freezing the page.',
       'Added virtualized Places and attribute views, point clustering, and independent document map sources.',
       'Added multi-document controls, source filenames, feature inspection, compatibility diagnostics, and large-file statistics.',
-      'Improved the responsive toolbar, mobile drawer, Preferences menu, and desktop/mobile browser coverage.',
+      'Reworked the toolbar, the phone layout, and the Preferences menu.',
       'Documented supported and intentionally unsupported Google Earth capabilities.',
     ],
   },

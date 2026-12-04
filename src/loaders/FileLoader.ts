@@ -160,7 +160,7 @@ function loadBytesInWorker(bytes: Uint8Array, fileName: string, options: FileLoa
 }
 
 function abortError(): Error {
-  const error = new Error('Load cancelled.');
+  const error = new Error('Load canceled.');
   error.name = 'AbortError';
   return error;
 }

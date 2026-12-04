@@ -31,7 +31,7 @@ export class CompatibilityPanel {
   renderDocument(document: KmlDocument, source: { title: string; fileName: string }): void {
     const issues = document.warnings.map(toDisplayIssue);
     if (document.statistics?.simplified) {
-      issues.push({ category: 'Rendering fallback', title: 'Display geometry simplified', message: 'Detailed lines or polygons were simplified for responsive display. Source data was not changed.', action: 'The underlying source coordinates remain complete.', count: 1 });
+      issues.push({ category: 'Rendering fallback', title: 'Display geometry simplified', message: 'Detailed lines and polygons are drawn with fewer points so the map stays fast.', action: 'Your file and its coordinates are not changed.', count: 1 });
     }
     this.report = documentReport(document, source, issues);
     this.render(`Compatibility for ${source.title}`, source.fileName, issues, document.statistics);
@@ -87,8 +87,8 @@ export class CompatibilityPanel {
     if (statistics) content.append(statisticsSummary(statistics));
     if (total === 0) {
       content.append(el('section', { class: 'compatibility-ok' },
-        el('strong', {}, 'No automated issues detected'),
-        el('p', {}, 'Automated checks cannot detect every styling, placement, or visual difference. Compare this view with the source application and report anything that looks wrong.'),
+        el('strong', {}, 'No problems found'),
+        el('p', {}, 'Some differences in style or placement can’t be checked automatically. If the map looks different from the original program, report it.'),
       ));
     }
     for (const [category, categoryIssues] of groups) {
@@ -117,18 +117,18 @@ export class CompatibilityPanel {
 function toDisplayIssue(warning: Warning): DisplayIssue {
   if (warning.kind === 'ParseError') {
     const missing = /without|missing|icon/i.test(warning.message);
-    return { category: missing ? 'Missing asset' : 'File issue', title: warning.kind, message: warning.message, action: missing ? 'Check that referenced files are included in the KMZ archive.' : 'Validate the KML structure near the affected element.', count: warning.count };
+    return { category: missing ? 'Missing asset' : 'File issue', title: warning.kind, message: warning.message, action: missing ? 'Check that referenced files are included in the KMZ archive.' : 'Check the KML near this element for errors.', count: warning.count };
   }
   if (warning.disposition === 'approximated' || warning.kind === 'ScreenOverlay') {
-    return { category: 'Rendering fallback', title: warning.kind, message: warning.message, action: 'Review the displayed result for visual differences.', count: warning.count };
+    return { category: 'Rendering fallback', title: warning.kind, message: warning.message, action: 'Check that this part of the map looks right.', count: warning.count };
   }
-  return { category: 'Unsupported KML', title: warning.kind, message: warning.message, action: 'The rest of the document remains available.', count: warning.count };
+  return { category: 'Unsupported KML', title: warning.kind, message: warning.message, action: 'The rest of the file still shows.', count: warning.count };
 }
 
 function errorIssue(message: string): DisplayIssue {
-  if (/limit|too large|expands beyond|exceeds/i.test(message)) return { category: 'Security limit', title: 'Safety limit reached', message, action: 'Reduce the file or archive size before trying again.', count: 1 };
-  if (/cors|download|remote|offline/i.test(message)) return { category: 'File issue', title: 'Remote file unavailable', message, action: 'Download the file locally or verify that the server permits browser access.', count: 1 };
-  return { category: 'File issue', title: 'Unreadable KML/KMZ', message, action: 'Validate the XML and confirm that the archive contains a root KML file.', count: 1 };
+  if (/limit|too large|expands beyond|exceeds/i.test(message)) return { category: 'Security limit', title: 'Safety limit reached', message, action: 'Split the file or remove content, then try again.', count: 1 };
+  if (/cors|download|remote|offline/i.test(message)) return { category: 'File issue', title: 'Remote file unavailable', message, action: 'Download the file and open it from your device, or ask the site to allow browser access (CORS).', count: 1 };
+  return { category: 'File issue', title: 'Unreadable KML/KMZ', message, action: 'Check that the file is valid XML, and that a KMZ contains a .kml file.', count: 1 };
 }
 
 function statisticsSummary(statistics: NonNullable<KmlDocument['statistics']>): HTMLElement {

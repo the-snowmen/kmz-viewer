@@ -71,7 +71,7 @@ export interface AppElements {
 }
 
 type AppState = 'empty' | 'loading' | 'loaded' | 'error';
-class CancelledError extends Error {}
+class CanceledError extends Error {}
 
 export class App {
   private readonly adapter: RendererAdapter = new MapLibreAdapter();
@@ -337,7 +337,7 @@ export class App {
   private async loadMaybe(loader: () => Promise<LoadResult | null>, mode: OpenMode): Promise<void> {
     await this.load(async () => {
       const result = await loader();
-      if (!result) throw new CancelledError();
+      if (!result) throw new CanceledError();
       return result;
     }, mode);
   }
@@ -406,7 +406,7 @@ export class App {
       this.collapseSidebarForMobile();
       toast(this.els.toasts, `Loaded ${result.fileName}`, 'success');
     } catch (error) {
-      if (error instanceof CancelledError || (error as Error).name === 'AbortError') return;
+      if (error instanceof CanceledError || (error as Error).name === 'AbortError') return;
       const message = (error as Error).message;
       this.compatibility.renderError(message);
       this.setState(this.documents.length ? 'loaded' : 'error');
@@ -578,7 +578,7 @@ export class App {
     const active = this.activeDocument();
     this.compatibility.renderDocument(doc, { title: active?.title ?? fileName, fileName });
     if (statistics && statistics.featureCount > MAX_RENDERABLE_FEATURES) {
-      this.els.warnings.append(el('div', { class: 'status status-warning' }, `Large document: ${statistics.featureCount.toLocaleString()} features. Clustering and progressive safeguards are active.`));
+      this.els.warnings.append(el('div', { class: 'status status-warning' }, `Large file: ${statistics.featureCount.toLocaleString()} features. Points are grouped, and the map may be slower.`));
     }
     if (statistics?.simplified) {
       this.els.warnings.append(el('div', { class: 'status status-warning' }, 'Detailed lines and polygons were simplified for display; source data remains unchanged.'));
@@ -593,7 +593,7 @@ export class App {
           el('dt', {}, 'Processing'), el('dd', {}, `${statistics.parseDurationMs.toLocaleString()} ms`),
           el('dt', {}, 'Input'), el('dd', {}, `${sourceMb} MB (${expandedMb} MB expanded)`),
           el('dt', {}, 'Geometry'), el('dd', {}, `${statistics.geometry.points.toLocaleString()} points · ${statistics.geometry.lines.toLocaleString()} lines · ${statistics.geometry.polygons.toLocaleString()} polygons`),
-          el('dt', {}, 'Display'), el('dd', {}, statistics.geometry.points > LARGE_POINT_THRESHOLD ? 'Clustering active · labels from zoom 9' : 'Standard rendering'),
+          el('dt', {}, 'Display'), el('dd', {}, statistics.geometry.points > LARGE_POINT_THRESHOLD ? 'Points grouped · labels from zoom 9' : 'Standard rendering'),
         ),
       );
       this.els.warnings.append(details);

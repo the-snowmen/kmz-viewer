@@ -3,11 +3,10 @@ import { defineConfig } from 'vite';
 // Avoid a hard dependency on @types/node just for this one env read.
 declare const process: { env: Record<string, string | undefined> };
 
-// The base path differs by deployment target:
-//  - GitHub Pages project site is served from /<repo>/ -> '/kmz-viewer/'
-//  - Tauri and custom domains are served from root -> '/'
-// Override with VITE_BASE at build time (the CI sets it for Pages).
-const base = process.env.VITE_BASE ?? '/kmz-viewer/';
+// A relative base path, so one build runs at a domain root (Cloudflare),
+// under a sub-path (GitHub Pages at /kmz-viewer/) and in the Tauri app.
+// Set VITE_BASE at build time only if a host needs an absolute path.
+const base = process.env.VITE_BASE ?? './';
 
 export default defineConfig({
   base,

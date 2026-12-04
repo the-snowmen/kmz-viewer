@@ -3,7 +3,7 @@ import { existsSync } from 'node:fs';
 import { chromium, firefox, webkit } from 'playwright-core';
 
 const PORT = Number(process.env.PORT ?? 4175);
-const URL = `http://127.0.0.1:${PORT}/kmz-viewer/`;
+const URL = `http://127.0.0.1:${PORT}/`;
 const browserName = process.env.BROWSER ?? 'chromium';
 const browserType = { chromium, firefox, webkit }[browserName];
 if (!browserType) throw new Error(`Unsupported BROWSER=${browserName}`);

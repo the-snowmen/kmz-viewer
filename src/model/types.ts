@@ -20,7 +20,7 @@ export type BBox = [number, number, number, number];
  * ever reaches the DOM. Branded as an alias to make that obligation visible. */
 export type RawHtml = string;
 
-/** RGBA colour. Channels are 0–255; alpha is 0–1. */
+/** RGBA color. Channels are 0–255; alpha is 0–1. */
 export interface Rgba {
   r: number;
   g: number;

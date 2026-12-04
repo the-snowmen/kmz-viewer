@@ -8,8 +8,8 @@ import type { FeatureProps } from './toGeoJSON.ts';
  * Two kinds of images:
  *  - Custom KML `IconStyle` icons: loaded from their (blob/remote) URL and
  *    registered once per unique URL. If a load fails (offline/CORS) the feature
- *    falls back to a coloured dot so the point is never invisible.
- *  - Coloured dot fallbacks: generated on a canvas per unique colour, so the
+ *    falls back to a colored dot so the point is never invisible.
+ *  - Colored dot fallbacks: generated on a canvas per unique color, so the
  *    default marker always works with no network.
  */
 export class IconManager {
@@ -64,7 +64,7 @@ export class IconManager {
       this.registered.add(id);
       return true;
     } catch {
-      return false; // caller falls back to a coloured dot
+      return false; // caller falls back to a colored dot
     }
   }
 

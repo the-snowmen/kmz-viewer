@@ -36,7 +36,7 @@ export class OpenDialog {
 
   openRemoteConfirmation(url: string): void {
     this.urlInput.value = url;
-    this.remoteNotice.textContent = 'This link wants to download a remote KML/KMZ file. Review the address, then choose Load URL.';
+    this.remoteNotice.textContent = 'This link opens a KML or KMZ file from another website. Check the address, then choose Load URL.';
     this.remoteNotice.hidden = false;
     this.show();
   }
@@ -94,7 +94,7 @@ export class OpenDialog {
         this.close();
         this.cb.onDemo(this.mode());
       },
-    }, el('span', { class: 'open-choice-icon', 'aria-hidden': 'true' }, '◇'), el('span', {}, 'Explore the demo'), el('small', {}, 'Load a bundled field survey'));
+    }, el('span', { class: 'open-choice-icon', 'aria-hidden': 'true' }, '◇'), el('span', {}, 'Open the demo'), el('small', {}, 'A sample field survey'));
     const urlButton = el('button', {
       type: 'button',
       class: 'button button-secondary',
