@@ -44,7 +44,10 @@ npm run dev        # start the dev server
 npm run test       # run the unit tests (parser, loaders, sanitizer)
 npm run build      # type-check + production build to dist/
 npm run lint       # lint (includes the parser/model import-boundary rule)
+npm run ci         # everything above, then the browser smoke test
 ```
+
+Checks run on your own machine, not in GitHub Actions. `npm install` turns on a git pre-push hook (`.githooks/pre-push`) that runs `npm run ci` before every push and stops the push if anything fails. It checks the working tree, so commit or stash other changes first. To skip it once: `git push --no-verify`.
 
 ## Deploy (GitHub Pages)
 
@@ -90,9 +93,9 @@ Run `npm run benchmark` for a focused report covering fixture generation, stream
 
 Run `npm run benchmark:browser` with Chrome installed to build the production app and exercise a generated 100,000-point KML in headless Chromium. It reports time-to-interactive, pan/zoom FPS, filter feedback, mounted rows, JavaScript heap, long tasks, and page errors. Set `CHROME_PATH` to use a different Chromium executable.
 
-`npm run smoke:browser` checks the production build at desktop, phone, and narrow-phone viewports. GitHub Actions also runs the smoke suite against Chromium, Firefox, and WebKit. WebKit is a useful Safari-engine check, but a manual pass in current Safari and on a physical phone remains part of release QA.
+`npm run smoke:browser` checks the production build at desktop, phone, and narrow-phone viewports. Set `BROWSER=firefox` or `BROWSER=webkit` to run it in another engine (install it first with `npx playwright-core install firefox webkit`). WebKit is a useful Safari-engine check, but a manual pass in current Safari and on a physical phone remains part of release QA.
 
-The manual Windows performance workflow runs the 100,000-point browser gate on a hosted Windows runner. Before describing a release as certified for an 8 GB Windows laptop, repeat that gate on the actual target hardware; hosted-runner success cannot prove a specific physical memory configuration.
+Before calling a release ready for an 8 GB Windows laptop, run `npm run benchmark:browser` on that hardware.
 
 ## Compatibility and feedback
 

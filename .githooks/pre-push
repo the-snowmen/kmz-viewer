@@ -1,0 +1,6 @@
+#!/bin/sh
+# Runs the full local check before every push: lint, tests, type check, build,
+# and the browser smoke test. It checks the working tree, so commit or stash
+# other changes first. Skip it once with: git push --no-verify
+echo "pre-push: running npm run ci"
+exec npm run ci

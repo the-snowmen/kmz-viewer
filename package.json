@@ -30,6 +30,8 @@
     "lint": "eslint . --ext .ts",
     "format": "prettier --write \"src/**/*.{ts,css}\" \"tests/**/*.ts\"",
     "typecheck": "tsc --noEmit",
+    "ci": "npm run lint && npm run test && npm run build && node scripts/browser-smoke.mjs",
+    "prepare": "node scripts/install-hooks.mjs",
     "tauri": "tauri",
     "tauri:dev": "cross-env VITE_BASE=/ tauri dev",
     "tauri:build": "cross-env VITE_BASE=/ tauri build"
