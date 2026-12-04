@@ -58,11 +58,20 @@ shapes, and up to 2 million coordinates, on a laptop with 8 GB of memory.
   using up the browser's memory.
 
 `npm test` includes generated 10k, 50k and 100k-feature files.
-`npm run benchmark` measures parsing, map data, filtering and memory, and fails
-if loading takes over 5 seconds, a filter over 150 ms, or memory over 1.2 GB.
-`npm run benchmark:browser` builds the app and loads a 100,000-point file in
-headless Chrome, reporting load time, frame rate and memory (set `CHROME_PATH`
-for another Chromium). `npm run smoke:browser` checks the build at desktop and
+`npm run benchmark` measures parsing, map data, filtering and memory on point,
+mixed, line and polygon files, and fails if loading takes over 5 seconds, a
+filter over 150 ms, or memory over 1.2 GB.
+
+`npm run benchmark:browser` builds the app and opens four generated files in
+headless Chrome: 100,000 points, 2 million line coordinates, 20,000 polygons,
+and a KMZ with icons and overlay images. For each it reports the time to open,
+frame rate, hiding everything, switching the base map, filtering, closing, and
+memory before and after closing. Only the points file has pass/fail limits.
+Name scenarios to run fewer (`node scripts/browser-benchmark.mjs points kmz`),
+set `BENCH_RUNS=3` for the median of three runs, and set `CHROME_PATH` for
+another Chromium.
+
+`npm run smoke:browser` checks the build at desktop and
 phone sizes in Chrome; set `BROWSER=firefox` or `BROWSER=webkit` for the
 other engines (install them with `npx playwright-core install firefox webkit`).
 
