@@ -12,11 +12,12 @@ another, and never run git from the parent folder.
 
 | Folder | What it is |
 |---|---|
-| `Portfolio Page/` | The map-based portfolio site |
+| `Portfolio Map/` | The Portfolio Page: the map-based portfolio site |
 | `Markout/` | Dig-conflict checker (FastAPI + PostGIS + React) |
 | `KMZ Viewer/` | KML/KMZ viewer (TypeScript, MapLibre, Tauri). Public repo. |
 | `Overture Explorer/` | Draw an area, export Overture data (DuckDB-WASM) |
 | `Prospect Atlas/` | Businesses near a modeled network, Madison (DuckDB-WASM) |
+| `Isovell/` | Rust map-data engine (native and WebAssembly). Holds Mapvane, the first app built on it. |
 | `Drafting Table/` | Private local design workbench. Never deployed. |
 
 ## UI changes start on the Drafting Table
@@ -26,8 +27,16 @@ wording of a screen) starts as a layout in `../Drafting Table/layouts/`, not as 
 
 1. Read `../Drafting Table/CLAUDE.md` and `../Drafting Table/README.md`.
 2. Write two or three variants as a layout there; "Today" first when the screen exists.
-3. Give the user the link (`http://127.0.0.1:4170/?layout=<name>`); they pick.
-4. Read the picks from that layout's `layout.json`, then build exactly that in the app.
+   The layout's summary says what is the same in every variant.
+3. Give the user the link (`http://127.0.0.1:4170/?layout=<name>`); they pick, on that
+   page or in chat.
+4. Read the picks from that layout's `layout.json`, or take them from what the user said
+   in chat ("Use recommended" is the recommended variant of every section). Build exactly
+   that in the app.
+5. Run the app's checks, look at the screenshots they save, and show the user one of the
+   changed screen.
+6. Tell the user every choice the mockup did not settle (a default, a wording, what
+   happens at an edge) and what was not checked, so they can overrule it.
 
 Skip this only for a fix with one obvious answer (a typo, a broken alignment, a contrast
 bug), or when the user says to skip it. If `../Drafting Table` is not there (a cloud
